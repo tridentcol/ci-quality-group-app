@@ -81,31 +81,42 @@ empaque").
 
 ---
 
-## 3. Agregar un rol nuevo
+## 3. Agregar un módulo o cambiar los permisos
 
-Caso: necesitás un rol intermedio (ej. "supervisor" que ve sales pero no las edita).
+El acceso ya no sale de un rol único sino de un **nivel por módulo**
+(`Permissions`, ver `docs/data-model.md` → `users/{uid}`). Dar a alguien
+un acceso distinto no requiere código: se hace desde Usuarios, con la
+matriz de permisos y las plantillas. Esta receta es para cuando aparece
+un **módulo nuevo** (ej. "inventario") que debe poder darse por separado.
 
 1. **`lib/core/constants/roles.dart`**:
-   - Sumá al enum `AppRole`: `supervisor`.
-   - Sumá al `label`, `id`, `fromString`.
+   - Sumá el valor a `AppModule` (`label`, `description`, `path`) y, si
+     solo admite ver, ajustá `levels`.
+   - Decidí qué roles de siempre lo tenían y sumalo a
+     `Permissions.fromRole` (si ninguno, no hace falta).
 2. **`firestore.rules`**:
-   - Sumá helper `isSupervisor()`.
-   - Actualizá cada `match` con la nueva regla de acceso.
-   - **Deployalo: `firebase deploy --only firestore:rules`** antes de
-     probar nada.
-3. **`lib/core/routing/app_router.dart`**:
-   - Sumá al `switch (user.role)` para definir su home.
-   - Sumá al check de acceso por ruta.
-4. **`lib/shared/widgets/role_pill.dart`**:
-   - Sumá un color al `_colorFor` switch.
-5. **`lib/features/admin/presentation/user_form_screen.dart`**:
-   - El dropdown de rol lo genera automáticamente con `AppRole.values`,
-     así que aparece sin código extra.
-6. **Pantalla home**: creá `lib/features/<feature>/presentation/<role>_home_screen.dart`
-   y agregá el `GoRoute` correspondiente.
-7. **Validar:**
-   - Crear un usuario con ese rol → login → verifica redirect, acceso,
-     UI correcta.
+   - Usá `can('<módulo>', 1)` para leer y `can('<módulo>', 2)` para
+     escribir en cada `match` de la colección nueva.
+   - Si un rol de siempre ya accedía a ese dato, sumalo al `legacyPerm()`
+     con la **misma tabla** que `Permissions.fromRole`.
+   - **Desplegá las reglas antes del cliente**: `firebase deploy --only firestore:rules`.
+3. **`lib/core/routing/app_router.dart`**: sumá el prefijo con su guardia
+   `allowed(AppModule.<módulo>)` y la ruta del módulo. Si es un destino de
+   entrada, el menú `/home` ya lo lista solo (usa `AppModule.path`).
+4. **`lib/shared/widgets/role_pill.dart`**: sumá un color en
+   `ModulePill.colorOf`.
+5. **Pantallas**: preguntá los permisos con `profile.can(AppModule.x, Access.operate)`
+   — **nunca** compares el rol (`profile.role == ...`). Solo `isAdmin`
+   sigue siendo una bandera. Agregá `HubButton` a la barra superior del
+   home del módulo.
+6. **Validar**: con usuarios de prueba (uno con solo ese módulo, uno sin
+   acceso, uno legacy sin `perms`) confirmar permitido/denegado.
+
+> Las reglas se pueden probar contra el emulador local de Firestore
+> (`firebase emulators:exec --only firestore`, requiere JDK 21) con
+> `@firebase/rules-unit-testing`: la matriz usuario × operación y la
+> equivalencia "usuario sin `perms` == usuario con los permisos de su rol"
+> es la comprobación más valiosa al tocar permisos.
 
 ---
 

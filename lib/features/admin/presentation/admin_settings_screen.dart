@@ -77,6 +77,14 @@ class AdminSettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _SettingsCard(
+            icon: Icons.picture_as_pdf_outlined,
+            title: 'Resumen del cierre',
+            description:
+                'Correos que reciben el PDF de una página con el resumen del día cada vez que se cierra la caja.',
+            onTap: () => context.push('/admin/settings/cash-summary'),
+          ),
+          const SizedBox(height: 12),
+          _SettingsCard(
             icon: Icons.list_alt_outlined,
             title: 'Listas maestras',
             description:

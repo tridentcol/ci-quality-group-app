@@ -13,10 +13,33 @@ este doc y `firestore.rules`.
 |---------------|-------------|-------------------------------------------------------|
 | `username`    | String      | Único, sin `@cqg.app`. Lo que el usuario tipea al login. |
 | `fullName`    | String      | Nombre completo para mostrar en UI.                   |
-| `role`        | String enum | `'admin' \| 'sales' \| 'hours' \| 'cajero' \| 'auditor'`. |
+| `role`        | String enum | `'admin' \| 'sales' \| 'hours' \| 'cajero' \| 'auditor'`. `admin` es una bandera real; para el resto es el rol "principal" **derivado** de `perms` (`Permissions.primaryRole`) y se sigue escribiendo para que las versiones viejas de la app funcionen. |
+| `perms`       | Map?        | Nivel de acceso por módulo: `{ sales, cashier, cashClose, expenses, hours, material, audit }`, cada uno `0` (sin acceso), `1` (ver) o `2` (operar). `audit` solo admite 0/1. Ausente en usuarios anteriores a los permisos: se deriva de `role` (ver abajo). |
 | `active`      | bool        | Si `false`, no puede iniciar sesión.                  |
-| `auditFilter` | Map?        | Solo para rol `auditor`. `{ field: String, value: String }`. |
+| `auditFilter` | Map?        | Solo si tiene el módulo `audit`. `{ field: String, value: String }`. |
 | `createdAt`   | Timestamp   | Cuándo se creó el doc.                                |
+
+**Permisos por módulo.** Qué puede hacer un usuario sale de `perms`; el
+admin los asigna desde Usuarios con una matriz (más plantillas que la
+llenan). Un usuario puede tener varios módulos. Lo que hoy es solo-admin
+(borrar, anular abonos, configuración, usuarios) no lo concede la matriz.
+
+| Módulo      | Ver                                  | Operar (además)                                  |
+|-------------|--------------------------------------|--------------------------------------------------|
+| `sales`     | leer ventas                          | crear ventas y editar las propias (24 h)         |
+| `cashier`   | leer ventas y abonos                 | procesar ventas, registrar abonos, marcar pérdidas |
+| `cashClose` | leer cierres                         | abrir/cerrar caja y enviar el resumen; **también lee** ventas, abonos, gastos y material (lo necesita el resumen) |
+| `expenses`  | leer gastos                          | crear gastos y editar los propios (24 h)         |
+| `hours`     | leer horas                           | registrar horas, administrar turnos y mover trabajadores de turno |
+| `material`  | leer movimientos                     | registrar ingresos/salidas y editar los propios (24 h) |
+| `audit`     | dashboard filtrado por `auditFilter` | —                                                |
+
+**Compatibilidad (sin `perms`).** El acceso se deriva del `role` con la
+misma tabla en el cliente (`Permissions.fromRole`, `lib/core/constants/roles.dart`)
+y en las reglas (`legacyPerm()`): `sales` → sales 2 · `cajero` → cashier 2,
+cashClose 2, expenses 2 · `hours` → hours 2, material 2, expenses 2 ·
+`auditor` → audit 1 · `admin` → todo. **Si se cambia una tabla, hay que
+cambiar la otra.**
 
 Reglas:
 - Lee: el propio usuario o `admin`.
@@ -81,6 +104,7 @@ Reglas:
 | `cancelReason`         | String?    | Razón obligatoria al cancelar.                   |
 | `markedAsLossBy` / `markedAsLossByName` / `markedAsLossAt` | String?/String?/Timestamp? | Trazabilidad de "marcar saldo como pérdida". |
 | `lossReason`           | String?    | Razón obligatoria al marcar pérdida.             |
+| `photoUrls`            | List<String> | Registro fotográfico: hasta 5 URLs de descarga de Storage (`sales/{id}/<timestamp>_<n>.jpg`). Opcional; las ventas anteriores no tienen el campo y leen como lista vacía. Se suben antes de crear el doc (el id se reserva con `SalesRepository.newSaleRef()`); se editan solo dentro de la ventana de 24 h; al borrar la venta se limpia `sales/{id}/`. |
 
 **Backwards-compat**: ventas viejas no tienen `cashAmount`/`transferAmount`/`transferDestination`.
 El modelo `Sale` los expone como `cashPortion` / `transferPortion` con
@@ -358,13 +382,52 @@ lo que realmente se guardó).
 | `to`               | List<String> | Destinatarios. La regla exige que sea subconjunto de `settings/material_notifications.recipientEmails` — nadie puede mandar a una dirección arbitraria vía la API cruda. |
 | `message.subject`  | String | Asunto.                                 |
 | `message.html`     | String | Cuerpo con el resumen + `<img>` a las fotos (download URLs de Storage). |
+| `message.attachments` | List? | Máximo 1 adjunto. Solo lo usa el resumen del cierre de caja (el PDF, `content` en base64). |
 
-Reglas: `create` para `admin`/`hours` con
-`keys().hasOnly(['to','message'])`, `to` no vacío y subconjunto de los
-destinatarios configurados, y `message.subject`/`message.html` como
-`String`. `read`/`update`/`delete`: nadie desde el cliente — la
-extensión gestiona el estado de envío con
-privilegios de admin, fuera de estas rules.
+También lo escribe el **resumen del cierre de caja** (ver
+`settings/cash_close_summary`): en ese caso `to` sale de esa lista y el
+PDF va como adjunto.
+
+Reglas: `create` con `keys().hasOnly(['to','message'])`, `to` no vacío,
+`message.keys().hasOnly(['subject','html','attachments'])`,
+`message.subject`/`message.html` como `String` y como máximo 1 adjunto.
+Además `to` debe ser subconjunto de **una** de dos listas, según quién
+escribe: de `settings/material_notifications` (si opera el módulo
+`material`) o de `settings/cash_close_summary` (si opera `cashClose` y el
+resumen está activo). `read`/`update`/`delete`: nadie desde el cliente —
+la extensión gestiona el estado de envío con privilegios de admin, fuera
+de estas rules.
+
+### `settings/cash_close_summary`
+
+Configuración del resumen PDF del cierre de caja. Doc singleton
+admin-only (lo edita la pantalla Configuración › Resumen del cierre).
+
+| Campo             | Tipo          | Notas                                  |
+|-------------------|---------------|----------------------------------------|
+| `recipientEmails` | List<String>  | A quién se envía. La pantalla arranca proponiendo `yoni.sanjuan01@gmail.com` mientras no se guarde nada. |
+| `enabled`         | bool          | Si es `false` el cierre no envía correo (y las reglas de `mail` rechazan esos destinatarios). Default `true`. |
+
+Mientras el doc no exista, el cierre no envía correo.
+
+### `cash_summaries/{shiftId}`
+
+Registro del envío del resumen de cada cierre (mismo id que
+`cash_shifts/{shiftId}`). Lo escribe `CashSummaryService.sendForShift`
+justo después de encolar el correo (o al fallar), y también al reenviar.
+
+| Campo          | Tipo      | Notas                                       |
+|----------------|-----------|---------------------------------------------|
+| `businessDate` | String    | Día del cierre (`YYYY-MM-DD`).              |
+| `status`       | String    | `'sent'` \| `'failed'`.                     |
+| `to`           | List<String> | Destinatarios.                           |
+| `attached`     | bool      | `false` si el PDF no se adjuntó (más de ~800 KB en base64; el real pesa ~20 KB). |
+| `sentAt`       | Timestamp | Servidor.                                   |
+| `sentBy` / `sentByName` | String | Quién envió.                           |
+| `error`        | String?   | Mensaje cuando `status == 'failed'`.        |
+
+Reglas: lee `admin` o `cashClose ≥ 1`; escribe `admin` o `cashClose ≥ 2`;
+borra solo `admin`.
 
 ### `settings/material_notifications`
 
@@ -561,11 +624,16 @@ El esperado se calcula con un `collectionGroup('payments')` filtrado por
 `SalesMetrics.compute`; reusa el índice `COLLECTION_GROUP` existente).
 
 Reglas:
-- Lee: `admin`, `cajero`. (No sales, no auditor.)
-- Crea: `admin`, `cajero`, exigiendo `status == 'open'`.
-- Actualiza: `admin`, `cajero`, solo mientras `resource.data.status == 'open'`
+- Lee: `admin` o `cashClose ≥ 1`. (No sales, no auditor.)
+- Crea: `admin` o `cashClose ≥ 2`, exigiendo `status == 'open'`.
+- Actualiza: `admin` o `cashClose ≥ 2`, solo mientras `resource.data.status == 'open'`
   (cerrar es el único update; un cerrado queda inmutable).
 - Borra: solo `admin`.
+
+Al cerrar, la app arma el **resumen del día** (`DaySummary`) y lo envía en
+PDF: dinero recibido en la ventana del cierre `(periodStart, closedAt]`
+(con desglose por quién lo recibió y por banco), y ventas, gastos y
+material del `businessDate`. Ver `docs/architecture.md`.
 
 ## Índices compuestos
 

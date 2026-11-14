@@ -66,4 +66,10 @@ class FirestorePaths {
   // Config admin-only con los destinatarios del correo de material. Doc
   // singleton dentro de `settings`.
   static const materialNotificationSettings = 'material_notifications';
+
+  // Destinatarios del resumen PDF del cierre de caja (admin-only) y
+  // registro de si el resumen de cada cierre se envió (`cash_summaries`,
+  // un doc por turno, mismo id que `cash_shifts/{shiftId}`).
+  static const cashCloseSummarySettings = 'cash_close_summary';
+  static const cashSummaries = 'cash_summaries';
 }

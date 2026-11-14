@@ -65,6 +65,9 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
     final canExpenses = ref.watch(currentProfileProvider.select(
       (a) => a.valueOrNull?.can(AppModule.expenses) ?? false,
     ),);
+    final canClose = ref.watch(currentProfileProvider.select(
+      (a) => a.valueOrNull?.can(AppModule.cashClose) ?? false,
+    ),);
     final pending = ref.watch(salesByStatesProvider(pendingStatesQuery));
     final processed = ref.watch(salesByStatesProvider(processedStatesQuery));
     final canceled = ref.watch(salesByStatesProvider(canceledStatesQuery));
@@ -99,6 +102,12 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
           title: const Text('Caja'),
           actions: [
             const HubButton(),
+            if (canClose)
+              IconButton(
+                tooltip: 'Cierre de caja',
+                icon: const Icon(Icons.lock_clock_outlined),
+                onPressed: () => context.push('/cashier/cierre'),
+              ),
             if (canExpenses)
               IconButton(
                 tooltip: 'Gastos de bodega',

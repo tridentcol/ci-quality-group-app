@@ -69,8 +69,12 @@ Una sola instancia en `lib/core/routing/app_router.dart`:
 - **`redirect`** — única fuente de verdad sobre acceso por rol:
   - No logueado → `/login`
   - Logueado sin perfil cargado → `/` (splash con spinner)
-  - Logueado con perfil → home del rol (`/admin`, `/sales`, `/hours`, `/audit`)
-  - Acceso a ruta de rol que no le corresponde → home del rol
+  - Logueado con perfil → `AppUser.homePath`: `/admin` para el admin; para
+    el resto, su módulo si solo tiene uno, la pantalla de su rol si sus
+    permisos son los de un rol completo (cajero, encargado de horas…), o
+    el menú de módulos `/home` si tiene una combinación propia
+  - Acceso a una ruta de un módulo que no tiene (`can(módulo, ver)`) →
+    su home
 - **ShellRoute para admin** — el admin tiene NavigationRail/drawer
   persistente vía `AdminShell`. Las rutas `/admin/*` viven adentro.
 - **Patrón dual operativo/gerencia** — `/hours` (fuera del shell,
@@ -170,6 +174,44 @@ Ver `docs/workflows.md` → "Agregar un campo core a Sale".
 - Las pantallas esperan `workShiftsProvider.future` antes de guardar:
   resolver con la lista aún sin cargar dejaría persistido un desglose
   calculado con la jornada general.
+
+## Permisos por módulo
+
+- El acceso sale de `AppUser.permissions` (`Permissions`, nivel 0/1/2 por
+  `AppModule`), no del rol. `admin` es la única bandera real
+  (`AppUser.isAdmin`). Las pantallas preguntan `profile.can(módulo, nivel)`.
+- `users/{uid}.role` se sigue escribiendo (rol principal derivado) para
+  que las versiones viejas de la app funcionen; un usuario sin `perms`
+  hereda los de su rol, **tanto en el cliente como en las reglas**
+  (`legacyPerm()`). Nada de eso requiere migrar datos.
+- Las reglas usan `can('<módulo>', nivel)`. Quien opera `cashClose`
+  también lee ventas, abonos, gastos y material, porque el resumen del
+  cierre los necesita.
+- Notificaciones: `AppUser.notificationRoles` traduce los permisos a los
+  ids de rol a los que apuntan los avisos (`admin` solo recibe los de
+  `admin`). Se hace una query por rol (no `array-contains-any`) porque la
+  regla de lectura evalúa un rol por consulta.
+- Menú `/home` (`HomeHubScreen`) para quien tiene varios módulos; cada
+  módulo muestra un `HubButton` para volver.
+
+## Resumen del día (cierre de caja)
+
+Al cerrar la caja (`CashCloseScreen._onClose`), `CashSummaryService`:
+
+1. Lee los datos: abonos de la ventana del cierre `(periodStart, closedAt]`
+   y ventas, gastos y material del `businessDate`. Una sección que no se
+   pueda leer queda como "No disponible" en vez de mostrar ceros.
+2. `DaySummary.compute` (puro, con tests) arma el resumen; `DaySummaryPdf`
+   lo dibuja en **una página** (listas recortadas a unas pocas filas) con
+   Roboto embebida (`assets/fonts`), para que tildes y ñ salgan bien.
+3. Encola un doc en `mail` (extensión `firestore-send-email`) con el PDF
+   en base64 como adjunto y las cifras clave en el HTML, y deja el
+   resultado en `cash_summaries/{shiftId}`.
+
+Corre en el cliente (no hay Cloud Functions). Si falla o la app se cierra
+antes, el cierre queda guardado y el resumen se reenvía o descarga desde
+"Cierres recientes" (el cierre es inmutable, así que el PDF sale igual).
+Destinatarios en `settings/cash_close_summary`.
 
 ## Listas maestras
 

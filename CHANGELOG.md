@@ -7,6 +7,41 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Unreleased]
+
+### Agregado
+- **Permisos por módulo.** Un usuario puede tener acceso a varios módulos
+  (ventas, caja, cierre de caja, gastos, horas y turnos, material,
+  auditoría), cada uno en nivel *Ver* u *Operar*. El administrador los
+  asigna desde Usuarios con una matriz y plantillas (Ventas, Horas y
+  material, Caja, Auditor) que se pueden ajustar módulo por módulo. Quien
+  tiene más de un módulo entra por un menú de **Inicio** y tiene un botón
+  para volver a él desde cada módulo.
+- **Fotos en las ventas.** Cada venta admite hasta 5 fotos opcionales
+  (cámara o galería), que se pueden agregar o quitar mientras la venta es
+  editable (24 h). Se ven en el detalle con visor y zoom, y las tarjetas de
+  ventas y de caja muestran cuántas tiene.
+- **Resumen del día en PDF.** Al cerrar la caja, la app arma un PDF de una
+  página con lo vendido, a quién se le entregó el dinero (por quien lo
+  recibió y por banco), el cuadre de caja, los gastos y los ingresos y
+  salidas de material, y lo envía por correo. Los destinatarios los
+  configura el administrador en Configuración › Resumen del cierre
+  (arranca proponiendo `yoni.sanjuan01@gmail.com`; no se envía nada hasta
+  guardar). Cada cierre en "Cierres recientes" muestra si el resumen se
+  envió y permite **descargar el PDF** o **reenviarlo**.
+- El cajero (y cualquier usuario con el módulo de cierre) puede abrir y
+  cerrar la caja desde su propia pantalla (`/cashier/cierre`).
+
+### Cambiado
+- Los usuarios existentes **no cambian de comportamiento**: sin permisos
+  guardados heredan los de su rol de siempre, tanto en la app como en las
+  reglas de seguridad.
+- Quien opera el cierre de caja ahora también puede **leer** los
+  movimientos de material (los necesita el resumen). Los cajeros de
+  siempre lo reciben automáticamente.
+- Los avisos (campanita) llegan por cada módulo que el usuario opera, no
+  solo por un rol.
+
 ## [1.8.0+22] — 2026-11-05
 
 ### Agregado

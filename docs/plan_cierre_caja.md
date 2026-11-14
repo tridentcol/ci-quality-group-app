@@ -1,6 +1,6 @@
 # Plan — Cierre de caja (ventana contigua + hora de cierre configurable)
 
-Estado: **pendiente, no iniciado** (escrito 2026-05-31).
+Estado: **Fase 1 implementada**. Además se hicieron la entrada del cajero (`/cashier/cierre`) y el resumen PDF por correo al cerrar; el banner/recordatorio global y el historial de admin con detalle y xlsx siguen pendientes. (Escrito 2026-05-31; estado actualizado 2026-11.)
 Rama de trabajo: `claude/check-system-status-FP9g9`.
 Doc objetivo de un agente ejecutor. **Self-contained**: no necesita más
 contexto que `CLAUDE.md` + este archivo + (como referencia de estilo)

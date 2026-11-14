@@ -114,6 +114,7 @@ ci-quality-group/
 │   │   ├── sales/             # ventas (formulario + lista + detalle, multi-material)
 │   │   ├── cashier/           # caja (procesar solicitudes, abonos, pérdidas)
 │   │   ├── hours/             # control de horas + motor de cálculo
+│   │   ├── home/              # menú de módulos para quien tiene más de uno
 │   │   ├── expenses/          # gastos de bodega (descripción, monto, quién pagó, foto)
 │   │   ├── material/          # control de ingreso de material (fotos, proveedor)
 │   │   └── workers/           # CRUD de trabajadores
@@ -210,15 +211,26 @@ git push origin claude/check-system-status-FP9g9
 
 ## Roles y permisos
 
-| Rol      | Pantallas accesibles                          | Firestore (resumen)               |
-|----------|-----------------------------------------------|-----------------------------------|
-| `admin`  | Todo                                           | r/w sobre todo                    |
-| `cajero` | `/cashier/*`, `/expenses/*`                    | ver `firestore.rules` (caja, gastos) |
-| `sales`  | `/sales/*`                                     | r/w sobre `sales`, lectura de listas |
-| `hours`  | `/hours/*` (incluye turnos en `/hours/shifts`), `/material/*`, `/expenses/*` | r/w sobre `hours_entries`, `material_entries`, `work_shifts`, `expenses`; en `workers` solo `shiftId` |
-| `auditor`| `/audit` (dashboard filtrado por su auditFilter)| solo lectura sobre `sales`        |
+El acceso ya **no** depende de un rol único sino de un **nivel por módulo**
+(0 sin acceso · 1 ver · 2 operar) que el admin asigna desde Usuarios, y un
+usuario puede tener varios módulos. `admin` es la única bandera real
+(panel, usuarios, configuración, borrados y anulaciones).
 
-Detalles completos en `docs/data-model.md` y `firestore.rules`.
+| Módulo      | Pantallas                                   | Firestore (resumen)                        |
+|-------------|---------------------------------------------|--------------------------------------------|
+| `sales`     | `/sales/*`                                  | r/w `sales` (edita lo suyo en 24 h)        |
+| `cashier`   | `/cashier/*`                                | procesar ventas y abonos                   |
+| `cashClose` | `/cashier/cierre`                           | abrir/cerrar caja; envía el resumen; lee ventas, abonos, gastos y material |
+| `expenses`  | `/expenses/*`                               | r/w `expenses`                             |
+| `hours`     | `/hours/*` (incluye turnos), `/hours/shifts` | r/w `hours_entries`, `work_shifts`; en `workers` solo `shiftId` |
+| `material`  | `/material/*`                               | r/w `material_entries`                     |
+| `audit`     | `/audit` (filtrado por `auditFilter`)       | solo lectura de `sales`                    |
+
+**Reglas de oro**: en el código, preguntar `profile.can(AppModule.x, Access.operate)`
+y nunca comparar `profile.role`; en `firestore.rules`, usar `can('x', nivel)`.
+Los usuarios anteriores a los permisos (sin `perms`) heredan los de su
+rol de siempre en cliente y reglas. Detalle en `docs/data-model.md`
+(`users/{uid}`) y `docs/architecture.md`.
 
 ---
 
@@ -247,8 +259,9 @@ Detalles completos en `docs/data-model.md` y `firestore.rules`.
   Firestore activos.
 - **Cloud Functions propias** — no hay backend custom. Si necesitás
   trabajo server-side, hablalo con el usuario antes. **Excepción**: el
-  control de material usa la extensión oficial de Firebase
-  `firestore-send-email` (correo a gerencia) — es un paquete manejado
-  por Google, no código nuestro. Ver `docs/architecture.md`.
+  control de material y el resumen PDF del cierre de caja usan la
+  extensión oficial de Firebase `firestore-send-email` (correo a gerencia)
+  — es un paquete manejado por Google, no código nuestro. Ver
+  `docs/architecture.md`.
 - **Notificaciones push** — no implementado.
 - **Sync con sistemas externos** — sin integraciones. Todo es manual via xlsx.

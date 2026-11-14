@@ -16,6 +16,29 @@ import '_export_io.dart' if (dart.library.html) '_export_web.dart' as deliver;
 class XlsxExportService {
   XlsxExportService._();
 
+  /// Entrega un PDF con el mismo mecanismo que los Excel: share sheet en
+  /// native y descarga en web.
+  static Future<void> deliverPdf({
+    required BuildContext context,
+    required List<int> bytes,
+    required String filename,
+    required String subject,
+    required String message,
+  }) {
+    return deliver.deliverFiles(
+      files: [
+        deliver.ExportFile(
+          bytes: bytes,
+          filename: filename,
+          mimeType: 'application/pdf',
+        ),
+      ],
+      subject: subject,
+      message: message,
+      sharePositionOrigin: _shareOrigin(context),
+    );
+  }
+
   static const _headerHexBg = '#1F5128';
   static const _headerHexFg = '#FFFFFF';
   static const _summaryHexBg = '#E8F0E9';

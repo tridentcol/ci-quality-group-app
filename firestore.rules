@@ -325,20 +325,21 @@ service cloud.firestore {
     match /notifications/{id} {
       // Los avisos se dirigen a un rol (`admin`, `cajero`, `sales`, `hours`,
       // `auditor`); el usuario los recibe si su acceso equivale a ese rol.
-      // Debe coincidir con `AppUser.notificationRoles` en el cliente.
+      // El admin solo recibe los dirigidos a `admin`. Debe coincidir con
+      // `AppUser.notificationRoles` en el cliente.
       function isTargetUser() {
         return isSignedIn()
             && (request.auth.uid in resource.data.get('targetUids', [])
                 || ('admin' in resource.data.get('targetRoles', [])
                     && isAdmin())
                 || ('cajero' in resource.data.get('targetRoles', [])
-                    && can('cashier', 2))
+                    && !isAdmin() && can('cashier', 2))
                 || ('sales' in resource.data.get('targetRoles', [])
-                    && can('sales', 2))
+                    && !isAdmin() && can('sales', 2))
                 || ('hours' in resource.data.get('targetRoles', [])
-                    && can('hours', 2))
+                    && !isAdmin() && can('hours', 2))
                 || ('auditor' in resource.data.get('targetRoles', [])
-                    && can('audit', 1)));
+                    && !isAdmin() && can('audit', 1)));
       }
       allow read: if isTargetUser();
       allow create: if isSignedIn()
@@ -413,26 +414,59 @@ service cloud.firestore {
     // borrarlo (eso lo gestiona la extensión, que corre con privilegios
     // de admin y no pasa por estas rules). `hasOnly` evita que se cuelen
     // campos extra (ej. un `from` que suplante el remitente configurado).
+    //
     // Además, `to` debe ser subconjunto de los destinatarios que el admin
-    // configuró en `settings/material_notifications` — sin esto, un
-    // admin/hours con acceso a la API cruda podría usar el Gmail de la
-    // empresa para mandarle correo a cualquier dirección arbitraria.
+    // configuró — sin esto, alguien con acceso a la API cruda podría usar
+    // el Gmail de la empresa para mandarle correo a cualquier dirección:
+    //  - Aviso de material: `settings/material_notifications`, lo envía
+    //    quien opera el módulo de material.
+    //  - Resumen del cierre de caja: `settings/cash_close_summary`
+    //    (y solo si está activo), lo envía quien opera el cierre de caja.
+    // `message` solo admite asunto, cuerpo y como máximo un adjunto (el PDF
+    // del resumen).
     function allowedMailRecipients() {
       return exists(/databases/$(database)/documents/settings/material_notifications)
         ? get(/databases/$(database)/documents/settings/material_notifications)
             .data.get('recipientEmails', [])
         : [];
     }
+    function allowedCashSummaryRecipients() {
+      return exists(/databases/$(database)/documents/settings/cash_close_summary)
+          && get(/databases/$(database)/documents/settings/cash_close_summary)
+              .data.get('enabled', true) == true
+        ? get(/databases/$(database)/documents/settings/cash_close_summary)
+            .data.get('recipientEmails', [])
+        : [];
+    }
     match /mail/{id} {
       allow read: if false;
-      allow create: if (isAdmin() || can('material', 2))
-        && request.resource.data.keys().hasOnly(['to', 'message'])
+      allow create: if request.resource.data.keys().hasOnly(['to', 'message'])
         && request.resource.data.to is list
         && request.resource.data.to.size() > 0
-        && request.resource.data.to.hasOnly(allowedMailRecipients())
+        && request.resource.data.message.keys()
+            .hasOnly(['subject', 'html', 'attachments'])
         && request.resource.data.message.subject is string
-        && request.resource.data.message.html is string;
+        && request.resource.data.message.html is string
+        && (!('attachments' in request.resource.data.message)
+            || (request.resource.data.message.attachments is list
+                && request.resource.data.message.attachments.size() <= 1))
+        && (
+          ((isAdmin() || can('material', 2))
+              && request.resource.data.to.hasOnly(allowedMailRecipients()))
+          || ((isAdmin() || can('cashClose', 2))
+              && request.resource.data.to.hasOnly(allowedCashSummaryRecipients()))
+        );
       allow update, delete: if false;
+    }
+
+    // ---------- Resumen del cierre de caja: registro de envío ----------
+    // Un doc por turno (mismo id que `cash_shifts/{id}`) que dice si el
+    // resumen PDF se envió, a quién y si falló. Lo escribe quien opera el
+    // cierre (también al reenviar); borrar solo admin.
+    match /cash_summaries/{shiftId} {
+      allow read: if isAdmin() || can('cashClose', 1);
+      allow create, update: if isAdmin() || can('cashClose', 2);
+      allow delete: if isAdmin();
     }
 
   }

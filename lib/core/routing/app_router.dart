@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/admin/presentation/admin_metrics_screen.dart';
 import '../../features/admin/presentation/admin_settings_screen.dart';
 import '../../features/admin/presentation/admin_shell.dart';
+import '../../features/admin/presentation/cash_summary_settings_screen.dart';
 import '../../features/admin/presentation/clients_breakdown_screen.dart';
 import '../../features/admin/presentation/commission_agents_breakdown_screen.dart';
 import '../../features/admin/presentation/materials_breakdown_screen.dart';
@@ -239,6 +240,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, __) =>
                         const MaterialNotificationSettingsScreen(),
                   ),
+                  GoRoute(
+                    path: 'cash-summary',
+                    builder: (_, __) => const CashSummarySettingsScreen(),
+                  ),
                 ],
               ),
               GoRoute(
@@ -420,6 +425,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/cashier',
         builder: (_, __) => const CashierHomeScreen(),
         routes: [
+          // Cierre de caja para quien lo opera (admin lo abre desde
+          // Configuración). Va antes de `:saleId` para que `cierre` no se
+          // tome como el id de una venta.
+          GoRoute(
+            path: 'cierre',
+            builder: (_, __) => const CashCloseScreen(),
+          ),
           GoRoute(
             path: ':saleId',
             builder: (_, state) =>

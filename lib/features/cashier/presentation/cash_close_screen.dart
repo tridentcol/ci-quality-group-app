@@ -9,10 +9,14 @@ import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/time_picker.dart';
+import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/hub_button.dart';
 import '../../admin/presentation/admin_shell.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/app_user.dart';
 import '../data/cash_shift_repository.dart';
+import '../data/cash_summary_service.dart';
 import '../domain/cash_register.dart';
 import '../domain/cash_register_config.dart';
 import '../domain/cash_shift.dart';
@@ -125,6 +129,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
           ),
         ),
       );
+      await _sendSummary(closed, actor);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,6 +139,41 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Genera y envía por correo el resumen PDF del cierre recién hecho. El
+  /// cierre ya quedó guardado: si esto falla, solo se avisa y el resumen se
+  /// puede reenviar desde "Cierres recientes".
+  Future<void> _sendSummary(CashShift closed, AppUser actor) async {
+    try {
+      final result =
+          await ref.read(cashSummaryServiceProvider).sendForShift(closed, actor);
+      if (!mounted) return;
+      final message = switch (result.outcome) {
+        CashSummaryOutcome.sent =>
+          'Resumen enviado a ${result.to.join(', ')}.'
+              '${result.attached ? '' : ' (sin PDF adjunto por su tamaño)'}',
+        CashSummaryOutcome.notConfigured =>
+          'No se envió el resumen: no hay destinatarios configurados. El '
+              'administrador los define en Configuración › Resumen del cierre.',
+      };
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'La caja quedó cerrada, pero el resumen no se pudo enviar: '
+              '${friendlyError(e)} Puedes reenviarlo desde "Cierres recientes".',
+            ),
+            duration: const Duration(seconds: 8),
+          ),
+        );
     }
   }
 
@@ -177,6 +217,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
       appBar: AppBar(
         leading: Navigator.canPop(context) ? const BackButton() : null,
         title: const Text('Cierre de caja'),
+        actions: const [HubButton()],
       ),
       body: registerAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -547,12 +588,74 @@ class _ClosedList extends StatelessWidget {
   }
 }
 
-class _ClosedTile extends StatelessWidget {
+enum _SummaryAction { download, send }
+
+class _ClosedTile extends ConsumerWidget {
   const _ClosedTile({required this.shift});
   final CashShift shift;
 
+  Future<void> _download(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Generando el resumen…')),
+    );
+    try {
+      final bytes = await ref.read(cashSummaryServiceProvider).buildPdf(shift);
+      if (!context.mounted) return;
+      messenger.hideCurrentSnackBar();
+      await XlsxExportService.deliverPdf(
+        context: context,
+        bytes: bytes,
+        filename: CashSummaryService.filenameFor(shift),
+        subject: 'Resumen del día ${shift.businessDate} — CI Quality Group',
+        message: 'Resumen del cierre de caja del ${shift.businessDate}.',
+      );
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('No se pudo generar el resumen: ${friendlyError(e)}'),
+          ),
+        );
+    }
+  }
+
+  Future<void> _send(BuildContext context, WidgetRef ref) async {
+    final actor = ref.read(currentProfileProvider).valueOrNull;
+    if (actor == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Enviando el resumen…')),
+    );
+    try {
+      final result =
+          await ref.read(cashSummaryServiceProvider).sendForShift(shift, actor);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              result.outcome == CashSummaryOutcome.sent
+                  ? 'Resumen enviado a ${result.to.join(', ')}.'
+                  : 'No hay destinatarios configurados. El administrador los '
+                      'define en Configuración › Resumen del cierre.',
+            ),
+          ),
+        );
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('No se pudo enviar el resumen: ${friendlyError(e)}'),
+          ),
+        );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final balances = shift.balances;
@@ -562,6 +665,9 @@ class _ClosedTile extends StatelessWidget {
       if (closedAt != null) 'Cerrada ${formatDateTime(closedAt)}',
       if (shift.closedByName != null) shift.closedByName!,
     ];
+    final record = ref.watch(cashSummaryRecordProvider(shift.id)).valueOrNull;
+    final sent = record?.wasSent ?? false;
+    final failed = record != null && !record.wasSent;
     return ListTile(
       leading: CircleAvatar(
         radius: 18,
@@ -600,10 +706,44 @@ class _ClosedTile extends StatelessWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 2),
+            Text(
+              sent
+                  ? 'Resumen enviado ✓${record!.sentAt == null ? '' : ' ${formatDateTime(record.sentAt!)}'}'
+                  : failed
+                      ? 'El resumen no se pudo enviar'
+                      : 'Resumen sin enviar',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: sent
+                    ? const Color(0xFF2E7D32)
+                    : failed
+                        ? scheme.error
+                        : scheme.onSurface.withValues(alpha: 0.55),
+                fontWeight: failed ? FontWeight.w600 : null,
+              ),
+            ),
           ],
         ),
       ),
-      isThreeLine: !balances,
+      isThreeLine: true,
+      trailing: PopupMenuButton<_SummaryAction>(
+        tooltip: 'Resumen del día',
+        icon: const Icon(Icons.picture_as_pdf_outlined),
+        onSelected: (a) => switch (a) {
+          _SummaryAction.download => _download(context, ref),
+          _SummaryAction.send => _send(context, ref),
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(
+            value: _SummaryAction.download,
+            child: Text('Descargar PDF'),
+          ),
+          PopupMenuItem(
+            value: _SummaryAction.send,
+            child: Text(sent ? 'Reenviar por correo' : 'Enviar por correo'),
+          ),
+        ],
+      ),
     );
   }
 

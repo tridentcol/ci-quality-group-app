@@ -48,6 +48,7 @@ dependencies:
 
   # Fotos del control de ingreso de material
   image_picker: ^1.2.3
+  pdf: ^3.12.0
 
 dev_dependencies:
   flutter_test:
@@ -74,6 +75,11 @@ flutter:
   assets:
     - assets/images/
     - assets/seed/
+    # Roboto (Apache 2.0, copiada del SDK de Flutter) para el PDF del
+    # resumen del día: el paquete `pdf` necesita una fuente embebida que
+    # cubra tildes y la ñ.
+    - assets/fonts/Roboto-Regular.ttf
+    - assets/fonts/Roboto-Bold.ttf
 
   # MaterialIcons bundleado: la única fuente de íconos. URL nueva
   # (cache-bust automático) y sin conflicto con la del SDK porque la
