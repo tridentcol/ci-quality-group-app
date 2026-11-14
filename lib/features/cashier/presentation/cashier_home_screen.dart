@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/hub_button.dart';
+import '../../../shared/widgets/photo_count_badge.dart';
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
@@ -638,6 +639,10 @@ class _CashierSaleCard extends StatelessWidget {
                   _StatePillMini(state: sale.state),
                   const SizedBox(width: 6),
                   _FinancialPillMini(status: sale.financialStatus),
+                  if (sale.photoUrls.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    PhotoCountBadge(count: sale.photoUrls.length),
+                  ],
                   const Spacer(),
                   Text(
                     formatDate(sale.date),

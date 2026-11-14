@@ -6,6 +6,7 @@ import '../../../core/constants/roles.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
+import '../../../shared/widgets/photo_viewer.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/expenses_repository.dart';
@@ -207,9 +208,7 @@ class _ReceiptPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => _PhotoViewerPage(url: url)),
-      ),
+      onTap: () => openPhotoViewer(context, [url]),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
@@ -226,23 +225,6 @@ class _ReceiptPhoto extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PhotoViewerPage extends StatelessWidget {
-  const _PhotoViewerPage({required this.url});
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-      ),
-      body: Center(child: InteractiveViewer(child: Image.network(url))),
     );
   }
 }

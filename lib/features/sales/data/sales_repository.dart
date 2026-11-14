@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/firestore_paths.dart';
@@ -18,10 +21,11 @@ import '../domain/sale.dart';
 /// atómica de Firestore, lo que garantiza que dos ventas creadas al mismo
 /// tiempo nunca obtengan el mismo número.
 class SalesRepository {
-  SalesRepository(this._firestore, this._notifications);
+  SalesRepository(this._firestore, this._notifications, this._storage);
 
   final FirebaseFirestore _firestore;
   final NotificationsRepository _notifications;
+  final FirebaseStorage _storage;
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(FirestorePaths.sales);
@@ -29,6 +33,49 @@ class SalesRepository {
   DocumentReference<Map<String, dynamic>> get _counterRef => _firestore
       .collection(FirestorePaths.counters)
       .doc(FirestorePaths.salesCounter);
+
+  /// Reserva el id de una venta nueva antes de crearla, para poder subir
+  /// sus fotos a `sales/{id}/` y guardar las URLs en el mismo documento
+  /// (mismo patrón que `newEntryRef()` en material).
+  DocumentReference<Map<String, dynamic>> newSaleRef() => _col.doc();
+
+  /// Sube las fotos de una venta y devuelve sus URLs de descarga. Si una
+  /// falla, borra las que ya había subido en este envío y relanza el
+  /// error: así no quedan archivos huérfanos de un intento a medias.
+  Future<List<String>> uploadPhotos(
+    String saleId,
+    List<Uint8List> photos,
+  ) async {
+    final urls = <String>[];
+    try {
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      for (var i = 0; i < photos.length; i++) {
+        final ref = _storage.ref().child('sales/$saleId/${stamp}_$i.jpg');
+        await ref.putData(
+          photos[i],
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
+        urls.add(await ref.getDownloadURL());
+      }
+    } catch (_) {
+      await deletePhotosByUrl(urls);
+      rethrow;
+    }
+    return urls;
+  }
+
+  /// Borra archivos de Storage por su URL de descarga. Best-effort: un
+  /// archivo que ya no existe o que no se puede borrar no debe tumbar la
+  /// operación principal.
+  Future<void> deletePhotosByUrl(Iterable<String> urls) async {
+    await Future.wait(
+      urls.map((url) async {
+        try {
+          await _storage.refFromURL(url).delete();
+        } catch (_) {}
+      }),
+    );
+  }
 
   /// Crea una nueva venta. El cliente arma la mayoría de campos; el
   /// repositorio se encarga del consecutivo, fechas de auditoría y la
@@ -74,10 +121,14 @@ class SalesRepository {
     String? delegationPaymentTransferDestination,
     String? delegationPaymentMethod,
     String? delegationPaymentPayerName,
+    // Registro fotográfico: si el formulario ya reservó el id con
+    // `newSaleRef()` y subió las fotos, las pasa aquí.
+    DocumentReference<Map<String, dynamic>>? saleRef,
+    List<String> photoUrls = const [],
   }) async {
     assert(items.isNotEmpty, 'createSale requiere al menos un item.');
     final now = AppClock.now();
-    final docRef = _col.doc();
+    final docRef = saleRef ?? _col.doc();
 
     final hasDelegationPayment =
         ((delegationPaymentCashAmount ?? 0) > 0) ||
@@ -150,6 +201,7 @@ class SalesRepository {
         outstandingBalance: outstandingBalance,
         financialStatus: financialStatus,
         createdWithDelegationPayment: hasDelegationPayment,
+        photoUrls: photoUrls,
       );
 
       txn.set(_counterRef, {'value': next}, SetOptions(merge: true));
@@ -242,8 +294,10 @@ class SalesRepository {
     String? payerName,
     String? commissionAgent,
     bool clearCommissionAgent = false,
+    List<String>? photoUrls,
   }) async {
     final basePatch = <String, dynamic>{
+      if (photoUrls != null) 'photoUrls': photoUrls,
       if (date != null) 'date': Timestamp.fromDate(AppClock.toInstant(date)),
       if (documentType != null) 'documentType': documentType,
       if (documentNumber != null) 'documentNumber': documentNumber,
@@ -331,6 +385,13 @@ class SalesRepository {
     }
     batch.delete(ref);
     await batch.commit();
+
+    // Después de borrar la venta, limpia sus fotos. Best-effort: si
+    // Storage falla la venta ya está borrada y no se debe reportar error.
+    try {
+      final files = await _storage.ref().child('sales/$id').listAll();
+      await Future.wait(files.items.map((f) => f.delete()));
+    } catch (_) {}
   }
 
   Stream<List<Sale>> watchByDateRange(DateTime start, DateTime end) {
@@ -452,6 +513,7 @@ final salesRepositoryProvider = Provider<SalesRepository>((ref) {
   return SalesRepository(
     FirebaseFirestore.instance,
     ref.watch(notificationsRepositoryProvider),
+    FirebaseStorage.instance,
   );
 });
 

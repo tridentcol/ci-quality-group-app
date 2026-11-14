@@ -12,6 +12,7 @@ import '../../../core/utils/money.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/hero_banner.dart';
+import '../../../shared/widgets/photo_viewer.dart';
 import '../../../shared/widgets/state_pill.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
@@ -195,6 +196,15 @@ class _SaleDetailBody extends ConsumerWidget {
             ),
           ),
         ),
+        // Registro fotográfico: lo ve cualquiera que pueda abrir la venta
+        // (ventas, caja, auditoría).
+        if (sale.photoUrls.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _SalePhotosCard(urls: sale.photoUrls),
+          ),
+        ],
         // Breakdown de pago: solo admin lo ve y solo cuando aporta info
         // más allá del row "Método de pago: Efectivo".
         if (showPaymentInfo &&
@@ -246,6 +256,52 @@ class _SaleDetailBody extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Galería de miniaturas del registro fotográfico de la venta; al tocar una
+/// se abre el visor con zoom y se desliza entre las demás.
+class _SalePhotosCard extends StatelessWidget {
+  const _SalePhotosCard({required this.urls});
+
+  final List<String> urls;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.photo_camera_outlined,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Fotos de la venta (${urls.length})',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < urls.length; i++)
+                  PhotoThumb(urls: urls, index: i, size: 96),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

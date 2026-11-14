@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../shared/widgets/photo_count_badge.dart';
 import '../../../../shared/widgets/state_pill.dart';
 import '../../domain/sale.dart';
 
@@ -50,6 +51,10 @@ class SaleCard extends StatelessWidget {
                   if (sale.createdWithDelegationPayment) ...[
                     const SizedBox(width: 6),
                     const _DelegationBadge(),
+                  ],
+                  if (sale.photoUrls.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    PhotoCountBadge(count: sale.photoUrls.length),
                   ],
                   const Spacer(),
                   Text(

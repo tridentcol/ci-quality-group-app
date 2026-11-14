@@ -13,6 +13,7 @@ import '../../../shared/widgets/duplicate_check.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_button.dart';
 import '../../../shared/widgets/master_list_field.dart';
+import '../../../shared/widgets/multi_photo_picker_field.dart';
 import '../../../shared/widgets/section_label.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../admin/data/master_lists_repository.dart';
@@ -80,6 +81,12 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   /// llenaba.
   bool _didFillPayment = false;
 
+  /// Registro fotográfico: URLs de las fotos que ya tenía la venta y se
+  /// conservan, y fotos nuevas por subir. Las actualiza
+  /// `MultiPhotoPickerField`; se leen al enviar.
+  List<String> _keptPhotoUrls = [];
+  List<Uint8List> _newPhotos = [];
+
   bool get _isEdit => widget.editingSale != null;
 
   @override
@@ -93,6 +100,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       _provider = s.providerName;
       _commissionAgent = s.commissionAgent;
       _items = s.items.map(_ItemFormState.fromSaleItem).toList();
+      _keptPhotoUrls = [...s.photoUrls];
     } else {
       _items = [_ItemFormState.empty()];
     }
@@ -295,17 +303,32 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
 
     setState(() => _saving = true);
     try {
+      final repo = ref.read(salesRepositoryProvider);
       if (_isEdit) {
-        await ref.read(salesRepositoryProvider).updateSale(
-              widget.editingSale!.id,
-              date: _date,
-              documentType: _documentType,
-              documentNumber: _docNumberCtrl.text.trim(),
-              providerName: _provider!,
-              items: saleItems,
-              commissionAgent: commissionAgentValue,
-              clearCommissionAgent: commissionAgentValue == null,
-            );
+        final editing = widget.editingSale!;
+        final newUrls = await _uploadPhotos(repo, editing.id);
+        if (newUrls == null) return;
+        try {
+          await repo.updateSale(
+            editing.id,
+            date: _date,
+            documentType: _documentType,
+            documentNumber: _docNumberCtrl.text.trim(),
+            providerName: _provider!,
+            items: saleItems,
+            commissionAgent: commissionAgentValue,
+            clearCommissionAgent: commissionAgentValue == null,
+            photoUrls: [..._keptPhotoUrls, ...newUrls],
+          );
+        } catch (_) {
+          await repo.deletePhotosByUrl(newUrls);
+          rethrow;
+        }
+        // Con la venta ya guardada, borra de Storage las fotos que se
+        // quitaron en esta edición.
+        await repo.deletePhotosByUrl(
+          editing.photoUrls.where((u) => !_keptPhotoUrls.contains(u)),
+        );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Venta actualizada.')),
@@ -313,25 +336,38 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
           context.pop();
         }
       } else {
-        final sale = await ref.read(salesRepositoryProvider).createSale(
-              date: _date,
-              documentType: _documentType,
-              documentNumber: _docNumberCtrl.text.trim(),
-              providerName: _provider!,
-              items: saleItems,
-              paymentMethod: paymentMethodValue,
-              payerName: '',
-              commissionAgent: commissionAgentValue,
-              createdBy: profile.uid,
-              createdByName: profile.fullName,
-              state: createState,
-              delegationPaymentCashAmount: draftToSend?.cashAmount,
-              delegationPaymentTransferAmount: draftToSend?.transferAmount,
-              delegationPaymentTransferDestination:
-                  draftToSend?.transferDestination,
-              delegationPaymentMethod: draftToSend?.paymentMethod,
-              delegationPaymentPayerName: draftToSend?.payerName,
-            );
+        // Se reserva el id antes de crear para subir las fotos a
+        // `sales/{id}/` y guardar sus URLs en el mismo documento.
+        final saleRef = repo.newSaleRef();
+        final photoUrls = await _uploadPhotos(repo, saleRef.id);
+        if (photoUrls == null) return;
+        final Sale sale;
+        try {
+          sale = await repo.createSale(
+            date: _date,
+            documentType: _documentType,
+            documentNumber: _docNumberCtrl.text.trim(),
+            providerName: _provider!,
+            items: saleItems,
+            paymentMethod: paymentMethodValue,
+            payerName: '',
+            commissionAgent: commissionAgentValue,
+            createdBy: profile.uid,
+            createdByName: profile.fullName,
+            state: createState,
+            delegationPaymentCashAmount: draftToSend?.cashAmount,
+            delegationPaymentTransferAmount: draftToSend?.transferAmount,
+            delegationPaymentTransferDestination:
+                draftToSend?.transferDestination,
+            delegationPaymentMethod: draftToSend?.paymentMethod,
+            delegationPaymentPayerName: draftToSend?.payerName,
+            saleRef: saleRef,
+            photoUrls: photoUrls,
+          );
+        } catch (_) {
+          await repo.deletePhotosByUrl(photoUrls);
+          rethrow;
+        }
         if (mounted) {
           final msg = paymentDropped
               ? 'Venta ${sale.consecutive} registrada. Los datos de pago no se guardaron porque el modo delegación se desactivó.'
@@ -346,6 +382,25 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       setState(() => _formError = friendlyError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Sube las fotos nuevas de la venta [saleId]. Devuelve sus URLs, o
+  /// `null` si falló (deja el error en pantalla y no se guarda la venta:
+  /// el usuario puede quitar las fotos y registrarla sin ellas).
+  Future<List<String>?> _uploadPhotos(
+    SalesRepository repo,
+    String saleId,
+  ) async {
+    if (_newPhotos.isEmpty) return const [];
+    try {
+      return await repo.uploadPhotos(saleId, _newPhotos);
+    } catch (e) {
+      _setError(
+        'No se pudieron subir las fotos: ${friendlyError(e)} Puedes quitarlas '
+        'y registrar la venta sin fotos.',
+      );
+      return null;
     }
   }
 
@@ -442,6 +497,20 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
               ),
               const SizedBox(height: 16),
               _TotalCard(items: _items),
+              const SizedBox(height: 16),
+              MultiPhotoPickerField(
+                // La key evita que el estado de las fotos se pierda cuando
+                // se agregan o quitan materiales y cambia la posición del
+                // campo en la lista.
+                key: const ValueKey('sale-photos'),
+                label: 'Fotos de la venta (opcional)',
+                initialUrls: widget.editingSale?.photoUrls ?? const [],
+                maxPhotos: Sale.maxPhotos,
+                onChanged: (kept, fresh) {
+                  _keptPhotoUrls = kept;
+                  _newPhotos = fresh;
+                },
+              ),
               if (showPaymentSection) ...[
                 const SizedBox(height: 16),
                 SalePaymentSection(

@@ -3,8 +3,9 @@ rules_version = '2';
 // Reglas de Cloud Storage for Firebase para CI Quality Group.
 //
 // Usos: fotos del control de ingreso/salida de material
-// (`material_entries/{entryId}/{material|origin}.jpg`) y soportes de
-// gastos de bodega (`expenses/{expenseId}/receipt.jpg`).
+// (`material_entries/{entryId}/{material|origin}.jpg`), soportes de
+// gastos de bodega (`expenses/{expenseId}/receipt.jpg`) y registro
+// fotográfico de ventas (`sales/{saleId}/…`).
 //
 // IMPORTANTE — por qué NO usamos `firestore.get()`/`firestore.exists()`
 // acá: en un principio estas reglas ataban el acceso al rol (admin/hours)
@@ -49,6 +50,18 @@ service firebase.storage {
     // Soportes de gastos de bodega: `expenses/{expenseId}/receipt.jpg`.
     // Mismo criterio que material_entries (ver comentario arriba).
     match /expenses/{expenseId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null;
+    }
+
+    // Registro fotográfico de ventas: `sales/{saleId}/<timestamp>_<n>.jpg`
+    // (hasta 5 por venta). Mismo criterio que material_entries; quién puede
+    // subir o quitar fotos de una venta lo decide el formulario y las
+    // rules de `sales` en Firestore.
+    match /sales/{saleId}/{fileName} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null
         && request.resource.size < 10 * 1024 * 1024

@@ -170,6 +170,7 @@ class Sale {
     this.markedAsLossAt,
     this.lossReason,
     this.createdWithDelegationPayment = false,
+    this.photoUrls = const [],
   });
 
   final String id;
@@ -323,6 +324,13 @@ class Sale {
   /// `createSale` y nunca se reescribe — preserva la marca histórica.
   final bool createdWithDelegationPayment;
 
+  /// Fotos de la venta (registro fotográfico, hasta [maxPhotos]). URLs de
+  /// descarga de Storage (`sales/{id}/…`). Las ventas anteriores no tienen
+  /// el campo y leen como lista vacía.
+  final List<String> photoUrls;
+
+  static const maxPhotos = 5;
+
   // -------- Helpers --------
 
   /// Monto efectivo "real" — usa `cashAmount` si existe, si no infiere
@@ -447,6 +455,7 @@ class Sale {
             : Timestamp.fromDate(AppClock.toInstant(markedAsLossAt!)),
         'lossReason': lossReason,
         'createdWithDelegationPayment': createdWithDelegationPayment,
+        'photoUrls': photoUrls,
       };
 
   factory Sale.fromSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
@@ -563,6 +572,7 @@ class Sale {
       lossReason: data['lossReason'] as String?,
       createdWithDelegationPayment:
           (data['createdWithDelegationPayment'] as bool?) ?? false,
+      photoUrls: (data['photoUrls'] as List?)?.cast<String>() ?? const [],
     );
   }
 }
