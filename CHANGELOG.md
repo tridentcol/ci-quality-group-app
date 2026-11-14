@@ -9,6 +9,8 @@ celulares acepten la actualización sobre la versión anterior.
 
 ## [Unreleased]
 
+## [1.9.0+23] — 2026-11-14
+
 ### Agregado
 - **Permisos por módulo.** Un usuario puede tener acceso a varios módulos
   (ventas, caja, cierre de caja, gastos, horas y turnos, material,
@@ -26,8 +28,7 @@ celulares acepten la actualización sobre la versión anterior.
   recibió y por banco), el cuadre de caja, los gastos y los ingresos y
   salidas de material, y lo envía por correo. Los destinatarios los
   configura el administrador en Configuración › Resumen del cierre
-  (arranca proponiendo `yoni.sanjuan01@gmail.com`; no se envía nada hasta
-  guardar). Cada cierre en "Cierres recientes" muestra si el resumen se
+  (no se envía nada hasta guardar). Cada cierre en "Cierres recientes" muestra si el resumen se
   envió y permite **descargar el PDF** o **reenviarlo**.
 - El cajero (y cualquier usuario con el módulo de cierre) puede abrir y
   cerrar la caja desde su propia pantalla (`/cashier/cierre`).
@@ -41,6 +42,8 @@ celulares acepten la actualización sobre la versión anterior.
   siempre lo reciben automáticamente.
 - Los avisos (campanita) llegan por cada módulo que el usuario opera, no
   solo por un rol.
+- Para demos y pruebas, la app puede conectarse a los emuladores de
+  Firebase con `--dart-define=USE_EMULATOR=true` (apagado por defecto).
 
 ## [1.8.0+22] — 2026-11-05
 

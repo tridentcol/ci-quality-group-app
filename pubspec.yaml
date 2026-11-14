@@ -1,7 +1,7 @@
 name: ci_quality_group
 description: "App interna de CI Quality Group: control de ventas y horas laboradas."
 publish_to: "none"
-version: 1.8.0+22
+version: 1.9.0+23
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

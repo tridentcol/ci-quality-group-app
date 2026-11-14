@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,7 @@ Future<void> main() async {
     initializeDateFormatting('es_CO', null),
     _initFirebase(),
   ]);
+  _connectEmulatorsIfRequested();
   final prefs = await prefsFuture;
 
   // Caché offline de Firestore. En native (Android/iOS) la habilitamos
@@ -65,4 +68,15 @@ Future<void> _initFirebase() async {
   } on FirebaseException catch (e) {
     if (e.code != 'duplicate-app') rethrow;
   }
+}
+
+/// Solo con `--dart-define=USE_EMULATOR=true` (demos y grabaciones): apunta
+/// la app a los emuladores locales para no tocar datos reales. En los
+/// builds normales la bandera queda apagada y no cambia nada.
+void _connectEmulatorsIfRequested() {
+  const useEmulator = bool.fromEnvironment('USE_EMULATOR');
+  if (!useEmulator) return;
+  FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
+  FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
+  FirebaseStorage.instance.useStorageEmulator('localhost', 9199);
 }
