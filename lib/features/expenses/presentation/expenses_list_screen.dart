@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/roles.dart';
+import '../../../shared/widgets/hub_button.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
@@ -69,7 +69,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = ref.watch(
-      currentProfileProvider.select((p) => p.valueOrNull?.role == AppRole.admin),
+      currentProfileProvider.select((p) => p.valueOrNull?.isAdmin ?? false),
     );
     final range = ExpensesDateRange(start: _start, end: _end);
     final expensesAsync = ref.watch(expensesByRangeProvider(range));
@@ -89,6 +89,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
             : null,
         title: const Text('Gastos de bodega'),
         actions: [
+          const HubButton(),
           if (isAdmin)
             IconButton(
               tooltip: 'Exportar a Excel (rango actual)',

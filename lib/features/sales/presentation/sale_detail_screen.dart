@@ -61,7 +61,8 @@ class _SaleDetailBody extends ConsumerWidget {
   bool _canEdit(WidgetRef ref) {
     final profile = ref.read(currentProfileProvider).valueOrNull;
     if (profile == null) return false;
-    if (profile.role == AppRole.admin) return true;
+    if (profile.isAdmin) return true;
+    if (!profile.can(AppModule.sales, Access.operate)) return false;
     if (profile.uid != sale.createdBy) return false;
     // Sales puede editar su propia venta durante las primeras 24 h
     // desde `createdAt` (ventana fija que no se reinicia al editar).
@@ -104,7 +105,7 @@ class _SaleDetailBody extends ConsumerWidget {
     final theme = Theme.of(context);
     final canEdit = _canEdit(ref);
     final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.role == AppRole.admin,
+      (a) => a.valueOrNull?.isAdmin ?? false,
     ),);
 
     // Sales no ve nada financiero. El admin sí — payment breakdown,

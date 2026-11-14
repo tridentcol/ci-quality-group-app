@@ -124,9 +124,9 @@ class AppNotification {
   /// Determina si esta notif aplica al usuario dado por uid+rol. Se usa
   /// para dedup en cliente cuando los dos streams (uids/roles) traen el
   /// mismo doc.
-  bool reaches({required String uid, required AppRole role}) {
+  bool reaches({required String uid, required Set<AppRole> roles}) {
     if (targetUids.contains(uid)) return true;
-    return targetRoles.contains(role.id);
+    return roles.any((r) => targetRoles.contains(r.id));
   }
 
   Map<String, dynamic> toMap() => {

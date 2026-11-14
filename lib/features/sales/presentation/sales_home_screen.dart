@@ -8,6 +8,7 @@ import '../../../core/utils/money.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/hero_banner.dart';
+import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
@@ -35,6 +36,7 @@ class SalesHomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Control de ventas'),
         actions: [
+          const HubButton(),
           const NotificationsBell(),
           const ThemeModeIconButton(),
           IconButton(

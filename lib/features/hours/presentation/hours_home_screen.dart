@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
@@ -37,25 +39,31 @@ class _HoursHomeScreenState extends ConsumerState<HoursHomeScreen> {
       for (final s in ref.watch(workShiftsProvider).valueOrNull ?? const [])
         if (s.active) s.id: s.name,
     };
+    final profile = ref.watch(currentProfileProvider).valueOrNull;
+    final canMaterial = profile?.can(AppModule.material) ?? false;
+    final canExpenses = profile?.can(AppModule.expenses) ?? false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Control de horas'),
         actions: [
+          const HubButton(),
           IconButton(
             tooltip: 'Turnos',
             icon: const Icon(Icons.groups_outlined),
             onPressed: () => context.push('/hours/shifts'),
           ),
-          IconButton(
-            tooltip: 'Control de material',
-            icon: const Icon(Icons.inventory_2_outlined),
-            onPressed: () => context.push('/material'),
-          ),
-          IconButton(
-            tooltip: 'Gastos de bodega',
-            icon: const Icon(Icons.receipt_long_outlined),
-            onPressed: () => context.push('/expenses'),
-          ),
+          if (canMaterial)
+            IconButton(
+              tooltip: 'Control de material',
+              icon: const Icon(Icons.inventory_2_outlined),
+              onPressed: () => context.push('/material'),
+            ),
+          if (canExpenses)
+            IconButton(
+              tooltip: 'Gastos de bodega',
+              icon: const Icon(Icons.receipt_long_outlined),
+              onPressed: () => context.push('/expenses'),
+            ),
           const NotificationsBell(),
           const ThemeModeIconButton(),
           IconButton(

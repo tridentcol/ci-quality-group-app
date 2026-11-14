@@ -268,7 +268,7 @@ class CashierRepository {
     required String reason,
     required AppUser actor,
   }) async {
-    if (actor.role != AppRole.admin) {
+    if (!actor.isAdmin) {
       throw StateError('Solo el administrador puede anular pagos.');
     }
     if (reason.trim().isEmpty) {

@@ -71,3 +71,40 @@ class RolePill extends StatelessWidget {
   static Color colorOf(AppRole role, Brightness brightness) =>
       _colorFor(role, brightness);
 }
+
+/// Pill de un módulo con su nivel ("Ventas", "Caja · ver"). Se usa en la
+/// lista de usuarios, donde cada persona puede tener varios módulos.
+class ModulePill extends StatelessWidget {
+  const ModulePill({super.key, required this.module, required this.level});
+
+  final AppModule module;
+  final int level;
+
+  static Color colorOf(AppModule module) => switch (module) {
+        AppModule.sales => AppColors.info,
+        AppModule.cashier || AppModule.cashClose => const Color(0xFFE6A100),
+        AppModule.expenses => const Color(0xFF0E9F6E),
+        AppModule.hours || AppModule.material => AppColors.warning,
+        AppModule.audit => const Color(0xFF7C3AED),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = colorOf(module);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        level >= Access.operate ? module.label : '${module.label} · ver',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

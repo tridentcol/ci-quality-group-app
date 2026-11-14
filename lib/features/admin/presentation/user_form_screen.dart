@@ -15,11 +15,12 @@ import '../../auth/domain/app_user.dart';
 
 /// Formulario para crear o editar un usuario de la app.
 ///
-/// En **creación** captura username, contraseña, nombre completo y rol;
-/// crea la cuenta en Firebase Auth (vía app secundaria, sin tocar la
-/// sesión del admin) y el doc del perfil en Firestore.
+/// En **creación** captura username, contraseña, nombre completo y los
+/// permisos (administrador, o un nivel de acceso por módulo); crea la
+/// cuenta en Firebase Auth (vía app secundaria, sin tocar la sesión del
+/// admin) y el doc del perfil en Firestore.
 ///
-/// En **edición** solo permite modificar nombre completo, rol y activo.
+/// En **edición** solo permite modificar nombre completo, permisos y activo.
 /// Para cambios de contraseña o borrado total se delega a la consola
 /// de Firebase.
 class UserFormScreen extends ConsumerStatefulWidget {
@@ -36,14 +37,15 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
   late final TextEditingController _username;
   late final TextEditingController _password;
   late final TextEditingController _fullName;
-  AppRole _role = AppRole.sales;
+  bool _isAdmin = false;
+  Permissions _perms = Permissions.fromRole(AppRole.sales);
   bool _active = true;
   bool _busy = false;
   bool _obscurePassword = true;
   String? _error;
 
   /// Campo del documento `sales` que filtra la vista del auditor (solo
-  /// se usa cuando _role == auditor). Default: `materialVariant` que
+  /// se usa cuando tiene el módulo de auditoría). Default: `materialVariant` que
   /// es el caso típico (socio de un material/marca).
   String _auditField = 'materialVariant';
 
@@ -61,7 +63,8 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
     _password = TextEditingController();
     _fullName = TextEditingController(text: u?.fullName ?? '');
     if (u != null) {
-      _role = u.role;
+      _isAdmin = u.isAdmin;
+      _perms = u.permissions;
       _active = u.active;
       if (u.auditFilter != null) {
         _auditField = u.auditFilter!.field;
@@ -81,14 +84,22 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Validación específica de auditor: si el rol es auditor, debe
-    // tener un value seleccionado, sino el dashboard sale vacío.
-    if (_role == AppRole.auditor &&
-        (_auditValue == null || _auditValue!.isEmpty)) {
+    if (!_isAdmin && _perms.modules.isEmpty) {
       setState(
         () => _error =
-            'Un auditor necesita un valor de filtro asignado para que su '
-            'dashboard tenga datos.',
+            'Asigna acceso al menos a un módulo, o márcalo como administrador.',
+      );
+      return;
+    }
+
+    // Validación específica de auditoría: con ese módulo debe haber un
+    // valor de filtro, sino el dashboard sale vacío.
+    final hasAudit = !_isAdmin && _perms.can(AppModule.audit);
+    if (hasAudit && (_auditValue == null || _auditValue!.isEmpty)) {
+      setState(
+        () => _error =
+            'Con acceso de auditoría hace falta un valor de filtro para que '
+            'el dashboard tenga datos.',
       );
       return;
     }
@@ -98,24 +109,26 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
       _error = null;
     });
     try {
-      final auditFilter = _role == AppRole.auditor
+      final auditFilter = hasAudit
           ? AuditFilter(field: _auditField, value: _auditValue!)
           : null;
       if (_isEdit) {
         await ref.read(usersRepositoryProvider).updateProfile(
               widget.editing!.uid,
               fullName: _fullName.text,
-              role: _role,
+              isAdmin: _isAdmin,
+              perms: _perms,
               active: _active,
               auditFilter: auditFilter,
-              clearAuditFilter: _role != AppRole.auditor,
+              clearAuditFilter: !hasAudit,
             );
       } else {
         await ref.read(usersRepositoryProvider).createUser(
               username: _username.text.trim(),
               password: _password.text,
               fullName: _fullName.text,
-              role: _role,
+              isAdmin: _isAdmin,
+              perms: _perms,
               auditFilter: auditFilter,
             );
       }
@@ -198,7 +211,8 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                       Expanded(
                         child: Text(
                           'Estás editando tu propia cuenta. Por seguridad no '
-                          'puedes cambiar tu rol ni desactivarte.',
+                          'puedes quitarte el acceso de administrador ni '
+                          'desactivarte.',
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
@@ -264,44 +278,47 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                   },
                 ),
               if (!_isEdit) const SizedBox(height: 12),
-              DropdownButtonFormField<AppRole>(
-                initialValue: _role,
-                decoration: const InputDecoration(
-                  labelText: 'Rol',
-                  prefixIcon: Icon(Icons.security_outlined),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Administrador'),
+                subtitle: const Text(
+                  'Acceso total: usuarios, configuración, métricas y '
+                  'borrados.',
                 ),
-                items: AppRole.values
-                    .map((r) => DropdownMenuItem(
-                          value: r,
-                          child: Text(r.label),
-                        ),)
-                    .toList(),
+                value: _isAdmin,
                 onChanged: isSelf
                     ? null
-                    : (r) => setState(() {
-                          _role = r ?? _role;
-                          // Al cambiar de auditor a otro rol, limpiamos
-                          // el filtro para no guardar datos colgados.
-                          if (_role != AppRole.auditor) {
-                            _auditValue = null;
-                          }
+                    : (v) => setState(() {
+                          _isAdmin = v;
+                          if (v) _auditValue = null;
                         }),
               ),
-              if (_role == AppRole.auditor) ...[
-                const SizedBox(height: 16),
-                _AuditorFilterCard(
-                  field: _auditField,
-                  value: _auditValue,
-                  onFieldChanged: (f) => setState(() {
-                    _auditField = f;
-                    // Al cambiar de campo, el value anterior deja de
-                    // tener sentido (es de otra lista maestra).
-                    _auditValue = null;
+              if (!_isAdmin) ...[
+                const SizedBox(height: 8),
+                _PermissionsCard(
+                  permissions: _perms,
+                  onChanged: (p) => setState(() {
+                    _perms = p;
+                    // Sin acceso de auditoría, el filtro no aplica.
+                    if (!p.can(AppModule.audit)) _auditValue = null;
                   }),
-                  onValueChanged: (v) => setState(() => _auditValue = v),
-                  listIdForField: _listIdForField,
-                  labelForField: _labelForField,
                 ),
+                if (_perms.can(AppModule.audit)) ...[
+                  const SizedBox(height: 16),
+                  _AuditorFilterCard(
+                    field: _auditField,
+                    value: _auditValue,
+                    onFieldChanged: (f) => setState(() {
+                      _auditField = f;
+                      // Al cambiar de campo, el value anterior deja de
+                      // tener sentido (es de otra lista maestra).
+                      _auditValue = null;
+                    }),
+                    onValueChanged: (v) => setState(() => _auditValue = v),
+                    listIdForField: _listIdForField,
+                    labelForField: _labelForField,
+                  ),
+                ],
               ],
               const SizedBox(height: 8),
               if (_isEdit)
@@ -332,7 +349,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
   }
 }
 
-/// Card mostrada cuando el rol seleccionado es auditor: dos campos —
+/// Card mostrada cuando el usuario tiene acceso de auditoría: dos campos —
 /// "campo a filtrar" y "valor del filtro". El admin escoge a qué subset
 /// de ventas tiene acceso este auditor (ej. socio Pedro: campo
 /// `materialVariant`, valor `PEDRO`).
@@ -431,6 +448,136 @@ class _AuditorFilterCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Matriz de permisos: una fila por módulo con tres niveles (sin acceso /
+/// ver / operar) y plantillas que la llenan de una vez.
+class _PermissionsCard extends StatelessWidget {
+  const _PermissionsCard({
+    required this.permissions,
+    required this.onChanged,
+  });
+
+  final Permissions permissions;
+  final ValueChanged<Permissions> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.admin_panel_settings_outlined,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Permisos por módulo',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Ver: consulta los datos. Operar: además registra y edita. '
+            'Borrar, anular y configurar siguen siendo del administrador.',
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Empezar desde una plantilla',
+            style: theme.textTheme.labelMedium?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final preset in PermissionPreset.all)
+                ActionChip(
+                  label: Text(preset.label),
+                  onPressed: () => onChanged(preset.permissions),
+                ),
+              ActionChip(
+                label: const Text('Limpiar'),
+                onPressed: () => onChanged(Permissions.empty),
+              ),
+            ],
+          ),
+          const Divider(height: 28),
+          for (final m in AppModule.values) ...[
+            _ModuleAccessRow(
+              module: m,
+              level: permissions.levelOf(m),
+              onChanged: (l) => onChanged(permissions.withLevel(m, l)),
+            ),
+            if (m != AppModule.values.last) const SizedBox(height: 14),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ModuleAccessRow extends StatelessWidget {
+  const _ModuleAccessRow({
+    required this.module,
+    required this.level,
+    required this.onChanged,
+  });
+
+  final AppModule module;
+  final int level;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(module.label, style: theme.textTheme.titleSmall),
+        Text(
+          module.description,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: [
+              for (final l in module.levels)
+                ButtonSegment<int>(
+                  value: l,
+                  label: Text(Access.label(l)),
+                ),
+            ],
+            selected: {level.clamp(0, module.levels.last)},
+            onSelectionChanged: (s) => onChanged(s.first),
+          ),
+        ),
+      ],
     );
   }
 }

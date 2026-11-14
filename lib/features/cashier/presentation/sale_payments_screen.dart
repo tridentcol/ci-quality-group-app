@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
@@ -58,7 +57,7 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final paymentsAsync = ref.watch(paymentsBySaleProvider(sale.id));
     final profile = ref.watch(currentProfileProvider).valueOrNull;
-    final isAdmin = profile?.role == AppRole.admin;
+    final isAdmin = profile?.isAdmin ?? false;
     final canRegister = sale.state != SaleState.cancelada;
 
     return Scaffold(

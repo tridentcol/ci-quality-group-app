@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/roles.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/role_pill.dart';
@@ -165,10 +166,21 @@ class _UserCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        RolePill(role: user.role, compact: true),
-                        const SizedBox(width: 6),
+                        if (user.isAdmin)
+                          const RolePill(role: AppRole.admin, compact: true)
+                        else if (user.modules.isEmpty)
+                          Text('Sin acceso', style: theme.textTheme.labelSmall)
+                        else
+                          for (final m in user.modules)
+                            ModulePill(
+                              module: m,
+                              level: user.permissions.levelOf(m),
+                            ),
                         if (!user.active)
                           Container(
                             padding: const EdgeInsets.symmetric(

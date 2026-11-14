@@ -54,7 +54,8 @@ class UsersRepository {
     required String username,
     required String password,
     required String fullName,
-    required AppRole role,
+    required bool isAdmin,
+    required Permissions perms,
     AuditFilter? auditFilter,
   }) async {
     final email = AppUser.emailFor(username);
@@ -74,8 +75,10 @@ class UsersRepository {
         uid: uid,
         username: username,
         fullName: fullName,
-        role: role,
-        auditFilter: role == AppRole.auditor ? auditFilter : null,
+        role: isAdmin ? AppRole.admin : perms.primaryRole,
+        permissions: isAdmin ? Permissions.fromRole(AppRole.admin) : perms,
+        auditFilter:
+            !isAdmin && perms.can(AppModule.audit) ? auditFilter : null,
       );
       await _col.doc(uid).set(user.toMap());
       // Cierra la sesión secundaria antes de borrar la app.
@@ -89,14 +92,22 @@ class UsersRepository {
   Future<void> updateProfile(
     String uid, {
     String? fullName,
-    AppRole? role,
+    bool? isAdmin,
+    Permissions? perms,
     bool? active,
     AuditFilter? auditFilter,
     bool clearAuditFilter = false,
   }) async {
+    // Rol y permisos van siempre juntos: el rol que se guarda es el
+    // derivado de los permisos (o `admin`), para que las versiones viejas
+    // de la app lean un rol coherente.
+    assert((isAdmin == null) == (perms == null));
     final patch = <String, dynamic>{
       if (fullName != null) 'fullName': fullName.trim(),
-      if (role != null) 'role': role.id,
+      if (isAdmin != null && perms != null) ...{
+        'role': (isAdmin ? AppRole.admin : perms.primaryRole).id,
+        'perms': (isAdmin ? Permissions.fromRole(AppRole.admin) : perms).toMap(),
+      },
       if (active != null) 'active': active,
       if (clearAuditFilter)
         'auditFilter': FieldValue.delete()

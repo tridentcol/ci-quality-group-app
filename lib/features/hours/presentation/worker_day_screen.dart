@@ -295,7 +295,8 @@ class _WorkerDayScreenState extends ConsumerState<WorkerDayScreen> {
   bool _canEdit(HoursEntry entry) {
     final profile = ref.read(currentProfileProvider).valueOrNull;
     if (profile == null) return false;
-    if (profile.role == AppRole.admin) return true;
+    if (profile.isAdmin) return true;
+    if (!profile.can(AppModule.hours, Access.operate)) return false;
     if (entry.editableUntil == null) return true; // día abierto
     return AppClock.now().isBefore(entry.editableUntil!);
   }
@@ -326,7 +327,7 @@ class _WorkerDayScreenState extends ConsumerState<WorkerDayScreen> {
           final shifts =
               ref.watch(workShiftsProvider).valueOrNull ?? const <WorkShift>[];
           final isAdmin = ref.watch(currentProfileProvider.select(
-            (a) => a.valueOrNull?.role == AppRole.admin,
+            (a) => a.valueOrNull?.isAdmin ?? false,
           ),);
           return AbsorbPointer(
             absorbing: _busy,

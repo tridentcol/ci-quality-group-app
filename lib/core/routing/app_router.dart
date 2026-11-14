@@ -25,6 +25,7 @@ import '../../features/admin/presentation/work_schedule_settings_screen.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/data/users_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/home/presentation/home_hub_screen.dart';
 import '../../features/hours/presentation/hours_admin_screen.dart';
 import '../../features/hours/presentation/hours_home_screen.dart';
 import '../../features/hours/presentation/manual_hours_entry_screen.dart';
@@ -87,52 +88,44 @@ final routerProvider = Provider<GoRouter>((ref) {
       final user = profile.valueOrNull;
       if (user == null || !user.active) return atSplash ? null : '/';
 
-      final home = switch (user.role) {
-        AppRole.admin => '/admin',
-        AppRole.sales => '/sales',
-        AppRole.hours => '/hours',
-        AppRole.cajero => '/cashier',
-        AppRole.auditor => '/audit',
-      };
+      final home = user.homePath;
 
       if (atLogin || atSplash) return home;
 
+      // Cada prefijo exige al menos "ver" en su módulo; el panel admin
+      // exige ser administrador. `/cashier/cierre` es el módulo de cierre
+      // de caja y el resto de `/cashier` es el de caja.
       final loc = state.matchedLocation;
-      if (loc.startsWith('/admin') && user.role != AppRole.admin) return home;
-      if (loc.startsWith('/sales') &&
-          user.role != AppRole.admin &&
-          user.role != AppRole.sales) {
+      bool allowed(AppModule m) => user.can(m);
+      if (loc.startsWith('/admin') && !user.isAdmin) return home;
+      if (loc.startsWith('/sales') && !allowed(AppModule.sales)) return home;
+      if (loc.startsWith('/hours') && !allowed(AppModule.hours)) return home;
+      if (loc.startsWith('/material') && !allowed(AppModule.material)) {
         return home;
       }
-      if (loc.startsWith('/hours') &&
-          user.role != AppRole.admin &&
-          user.role != AppRole.hours) {
+      if (loc.startsWith('/expenses') && !allowed(AppModule.expenses)) {
         return home;
       }
-      if (loc.startsWith('/material') &&
-          user.role != AppRole.admin &&
-          user.role != AppRole.hours) {
+      if (loc.startsWith('/cashier/cierre')) {
+        if (!allowed(AppModule.cashClose)) return home;
+      } else if (loc.startsWith('/cashier') && !allowed(AppModule.cashier)) {
         return home;
       }
-      if (loc.startsWith('/expenses') &&
-          user.role != AppRole.admin &&
-          user.role != AppRole.cajero &&
-          user.role != AppRole.hours) {
+      // El dashboard de auditoría es de quien tiene ese módulo; el admin
+      // tiene su propio panel y no entra aquí.
+      if (loc.startsWith('/audit') &&
+          (user.isAdmin || !user.permissions.can(AppModule.audit))) {
         return home;
       }
-      if (loc.startsWith('/cashier') &&
-          user.role != AppRole.admin &&
-          user.role != AppRole.cajero) {
-        return home;
-      }
-      if (loc.startsWith('/audit') && user.role != AppRole.auditor) {
-        return home;
-      }
+      // El menú de módulos solo es para quien tiene más de un destino.
+      if (loc == '/home' && home != '/home') return home;
       return null;
     },
     routes: [
       GoRoute(path: '/', builder: (_, __) => const _SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      // Menú de módulos para usuarios con acceso a más de uno.
+      GoRoute(path: '/home', builder: (_, __) => const HomeHubScreen()),
       // Dashboard exclusivo para auditores (socios/inversores). Solo
       // ven las ventas que matchean su `auditFilter`.
       GoRoute(

@@ -58,12 +58,14 @@ class ExpenseDetailScreen extends ConsumerWidget {
             return const Center(child: Text('Gasto no encontrado.'));
           }
           final profile = ref.watch(currentProfileProvider).valueOrNull;
-          final isAdmin = profile?.role == AppRole.admin;
+          final isAdmin = profile?.isAdmin ?? false;
           // Admin edita sin ventana de tiempo; cajero/hours solo lo suyo
           // dentro de las 24h.
           final canEdit = profile != null &&
               (isAdmin ||
-                  (profile.uid == expense.createdBy && expense.isEditable));
+                  (profile.can(AppModule.expenses, Access.operate) &&
+                      profile.uid == expense.createdBy &&
+                      expense.isEditable));
 
           return Center(
             child: ConstrainedBox(

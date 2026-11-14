@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/hub_button.dart';
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
@@ -58,7 +59,10 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.role == AppRole.admin,
+      (a) => a.valueOrNull?.isAdmin ?? false,
+    ),);
+    final canExpenses = ref.watch(currentProfileProvider.select(
+      (a) => a.valueOrNull?.can(AppModule.expenses) ?? false,
     ),);
     final pending = ref.watch(salesByStatesProvider(pendingStatesQuery));
     final processed = ref.watch(salesByStatesProvider(processedStatesQuery));
@@ -93,11 +97,13 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
               : null,
           title: const Text('Caja'),
           actions: [
-            IconButton(
-              tooltip: 'Gastos de bodega',
-              icon: const Icon(Icons.receipt_long_outlined),
-              onPressed: () => context.push('/expenses'),
-            ),
+            const HubButton(),
+            if (canExpenses)
+              IconButton(
+                tooltip: 'Gastos de bodega',
+                icon: const Icon(Icons.receipt_long_outlined),
+                onPressed: () => context.push('/expenses'),
+              ),
             const NotificationsBell(),
             const ThemeModeIconButton(),
             IconButton(

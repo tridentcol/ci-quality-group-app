@@ -3,8 +3,16 @@ rules_version = '2';
 // Reglas de seguridad de Firestore para CI Quality Group.
 //
 // Patrón de seguridad: cada usuario autenticado tiene un doc en
-// /users/{uid} con un `role` (admin | sales | hours) y un flag `active`.
-// Los helpers de abajo leen ese doc para autorizar cada operación.
+// /users/{uid} con un `role`, un mapa `perms` (nivel de acceso por módulo:
+// 0 sin acceso, 1 ver, 2 operar) y un flag `active`. Los helpers de abajo
+// leen ese doc para autorizar cada operación. `admin` es una bandera
+// aparte (role == 'admin'): da todo y es lo único que habilita usuarios,
+// configuración y borrados.
+//
+// Los usuarios anteriores a los permisos no tienen `perms`: su acceso se
+// deriva del `role` con `legacyPerm()`, que reproduce lo que ese rol podía
+// hacer. Esa tabla debe coincidir con `Permissions.fromRole` en
+// lib/core/constants/roles.dart.
 //
 // Para desplegar tras editar:
 //   firebase deploy --only firestore:rules
@@ -34,20 +42,27 @@ service cloud.firestore {
       return isSignedIn() && role() == 'admin' && isActive();
     }
 
-    function isSales() {
-      return isSignedIn() && role() == 'sales' && isActive();
+    // Acceso por rol para quien aún no tiene `perms` (usuarios anteriores
+    // a los permisos por módulo).
+    function legacyPerm(mod) {
+      return mod == 'sales' ? (role() == 'sales' ? 2 : 0)
+        : mod == 'cashier' ? (role() == 'cajero' ? 2 : 0)
+        : mod == 'cashClose' ? (role() == 'cajero' ? 2 : 0)
+        : mod == 'expenses' ? (role() in ['cajero', 'hours'] ? 2 : 0)
+        : mod == 'hours' ? (role() == 'hours' ? 2 : 0)
+        : mod == 'material' ? (role() == 'hours' ? 2 : 0)
+        : mod == 'audit' ? (role() == 'auditor' ? 1 : 0)
+        : 0;
     }
 
-    function isHours() {
-      return isSignedIn() && role() == 'hours' && isActive();
+    // Nivel de acceso del usuario a un módulo: 0 ninguno, 1 ver, 2 operar.
+    function perm(mod) {
+      return role() == 'admin' ? 2
+        : ('perms' in userDoc() ? userDoc().perms.get(mod, 0) : legacyPerm(mod));
     }
 
-    function isAuditor() {
-      return isSignedIn() && role() == 'auditor' && isActive();
-    }
-
-    function isCajero() {
-      return isSignedIn() && role() == 'cajero' && isActive();
+    function can(mod, level) {
+      return isSignedIn() && isActive() && perm(mod) >= level;
     }
 
     // ---------- Delegación caja (modo excepción) ----------
@@ -96,7 +111,7 @@ service cloud.firestore {
     match /workers/{wid} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
-      allow update: if isHours()
+      allow update: if can('hours', 2)
         && request.resource.data.diff(resource.data)
             .affectedKeys().hasOnly(['shiftId']);
     }
@@ -108,7 +123,7 @@ service cloud.firestore {
     // `shiftId`); el delete queda solo para limpieza manual del admin.
     match /work_shifts/{shiftId} {
       allow read: if isSignedIn();
-      allow create, update: if (isAdmin() || isHours())
+      allow create, update: if (isAdmin() || can('hours', 2))
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 60
@@ -132,12 +147,16 @@ service cloud.firestore {
     // Las validaciones detalladas de "qué campo puede tocar qué rol"
     // se hacen en cliente; las rules dejan el guard rail grueso para
     // que el rol incorrecto no pueda escribir nunca.
+    //
+    // `cashClose ≥ 2` también lee ventas: el resumen del cierre de caja
+    // las necesita.
     match /sales/{sid} {
-      allow read: if isAdmin() || isSales() || isCajero() || isAuditor();
-      allow create: if isAdmin() || isSales();
+      allow read: if isAdmin() || can('sales', 1) || can('cashier', 1)
+        || can('audit', 1) || can('cashClose', 2);
+      allow create: if isAdmin() || can('sales', 2);
       allow update: if isAdmin()
-        || isCajero()
-        || (isSales()
+        || can('cashier', 2)
+        || (can('sales', 2)
             && resource.data.createdBy == request.auth.uid
             && resource.data.get('editableUntil', request.time) > request.time);
       allow delete: if isAdmin();
@@ -155,14 +174,15 @@ service cloud.firestore {
       // él, se rechaza aunque la delegación esté activa.
       match /payments/{pid} {
         allow read: if isAdmin()
-          || isCajero()
-          || (isSales() && resource.data.registeredBy == request.auth.uid);
+          || can('cashier', 1)
+          || can('cashClose', 2)
+          || (can('sales', 2) && resource.data.registeredBy == request.auth.uid);
         allow create: if request.resource.data.amount is number
           && request.resource.data.amount > 0
           && (
-            isAdmin() || isCajero()
+            isAdmin() || can('cashier', 2)
             || (
-              isSales()
+              can('sales', 2)
               && delegationActive()
               && request.resource.data.registeredBy == request.auth.uid
               && request.resource.data.createdViaDelegation == true
@@ -182,15 +202,16 @@ service cloud.firestore {
     // venta, create, delete); este cubre la query agregada.
     match /{path=**}/payments/{pid} {
       allow read: if isAdmin()
-        || isCajero()
-        || (isSales() && resource.data.registeredBy == request.auth.uid);
+        || can('cashier', 1)
+        || can('cashClose', 2)
+        || (can('sales', 2) && resource.data.registeredBy == request.auth.uid);
     }
 
     // ---------- Hours entries ----------
     // Hours y admin pueden leer y registrar horas. Solo admin borra.
     match /hours_entries/{hid} {
-      allow read: if isAdmin() || isHours();
-      allow create, update: if isAdmin() || isHours();
+      allow read: if isAdmin() || can('hours', 1);
+      allow create, update: if isAdmin() || can('hours', 2);
       allow delete: if isAdmin();
     }
 
@@ -222,15 +243,15 @@ service cloud.firestore {
     // `settings/cash_register`, pero acá va en la otra dirección: hay
     // que RESTAR explícitamente, no sumar).
     match /counters/{cid} {
-      allow read, write: if (isAdmin() || isSales())
+      allow read, write: if (isAdmin() || can('sales', 2))
         && cid != 'material_entries_consecutive'
         && cid != 'material_exits_consecutive';
     }
     match /counters/material_entries_consecutive {
-      allow read, write: if isAdmin() || isHours();
+      allow read, write: if isAdmin() || can('material', 2);
     }
     match /counters/material_exits_consecutive {
-      allow read, write: if isAdmin() || isHours();
+      allow read, write: if isAdmin() || can('material', 2);
     }
 
     // ---------- Settings (jornada laboral, delegación caja, …) ----------
@@ -271,7 +292,7 @@ service cloud.firestore {
     // genérica — no necesita match propio.
     match /settings/cash_register {
       allow read: if isSignedIn();
-      allow write: if isAdmin() || isCajero();
+      allow write: if isAdmin() || can('cashClose', 2);
     }
 
     // ---------- Cierre de caja (ledger de turnos) ----------
@@ -280,10 +301,10 @@ service cloud.firestore {
     // es inmutable — `resource.data.status == 'open'` en el update lo
     // garantiza. Lectura solo caja/admin (no sales, no auditor).
     match /cash_shifts/{shiftId} {
-      allow read: if isAdmin() || isCajero();
-      allow create: if (isAdmin() || isCajero())
+      allow read: if isAdmin() || can('cashClose', 1);
+      allow create: if (isAdmin() || can('cashClose', 2))
                       && request.resource.data.status == 'open';
-      allow update: if (isAdmin() || isCajero())
+      allow update: if (isAdmin() || can('cashClose', 2))
                       && resource.data.status == 'open';
       allow delete: if isAdmin();
     }
@@ -302,10 +323,22 @@ service cloud.firestore {
     //   acciones reales que el código emite.
     // - Borra: solo admin (cleanup manual; no hay TTL).
     match /notifications/{id} {
+      // Los avisos se dirigen a un rol (`admin`, `cajero`, `sales`, `hours`,
+      // `auditor`); el usuario los recibe si su acceso equivale a ese rol.
+      // Debe coincidir con `AppUser.notificationRoles` en el cliente.
       function isTargetUser() {
         return isSignedIn()
             && (request.auth.uid in resource.data.get('targetUids', [])
-                || role() in resource.data.get('targetRoles', []));
+                || ('admin' in resource.data.get('targetRoles', [])
+                    && isAdmin())
+                || ('cajero' in resource.data.get('targetRoles', [])
+                    && can('cashier', 2))
+                || ('sales' in resource.data.get('targetRoles', [])
+                    && can('sales', 2))
+                || ('hours' in resource.data.get('targetRoles', [])
+                    && can('hours', 2))
+                || ('auditor' in resource.data.get('targetRoles', [])
+                    && can('audit', 1)));
       }
       allow read: if isTargetUser();
       allow create: if isSignedIn()
@@ -332,9 +365,11 @@ service cloud.firestore {
       return url is string
         && url.matches('https://firebasestorage\\.googleapis\\.com/.*');
     }
+    // `cashClose ≥ 2` también lee los movimientos: el resumen del cierre
+    // de caja incluye ingresos y salidas de material.
     match /material_entries/{id} {
-      allow read: if isAdmin() || isHours();
-      allow create: if (isAdmin() || isHours())
+      allow read: if isAdmin() || can('material', 1) || can('cashClose', 2);
+      allow create: if (isAdmin() || can('material', 2))
         && request.resource.data.type in ['ingreso', 'salida']
         && isStorageUrl(request.resource.data.materialPhotoUrl)
         && (
@@ -346,7 +381,7 @@ service cloud.firestore {
       // el consecutivo (ING-/SAL-) ya codifica el tipo, así que dejar
       // cambiar uno sin el otro desincroniza el dashboard y el correo.
       allow update: if (isAdmin()
-            || (isHours()
+            || (can('material', 2)
                 && resource.data.createdBy == request.auth.uid
                 && resource.data.get('editableUntil', request.time) > request.time))
         && request.resource.data.type == resource.data.type
@@ -358,13 +393,13 @@ service cloud.firestore {
     // Crean/ven admin, cajero y hours. Editar: admin siempre; cajero/hours
     // solo su propio gasto dentro de `editableUntil` (24h). Borra: admin.
     match /expenses/{eid} {
-      allow read: if isAdmin() || isCajero() || isHours();
-      allow create: if (isAdmin() || isCajero() || isHours())
+      allow read: if isAdmin() || can('expenses', 1) || can('cashClose', 2);
+      allow create: if (isAdmin() || can('expenses', 2))
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.amount is number
         && request.resource.data.amount > 0;
       allow update: if (isAdmin()
-            || ((isCajero() || isHours())
+            || (can('expenses', 2)
                 && resource.data.createdBy == request.auth.uid
                 && resource.data.get('editableUntil', request.time) > request.time))
         && (!('amount' in request.resource.data.diff(resource.data).affectedKeys())
@@ -390,7 +425,7 @@ service cloud.firestore {
     }
     match /mail/{id} {
       allow read: if false;
-      allow create: if (isAdmin() || isHours())
+      allow create: if (isAdmin() || can('material', 2))
         && request.resource.data.keys().hasOnly(['to', 'message'])
         && request.resource.data.to is list
         && request.resource.data.to.size() > 0

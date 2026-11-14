@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
@@ -170,7 +169,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
     final configAsync = ref.watch(cashRegisterConfigProvider);
     final closedAsync = ref.watch(closedCashShiftsProvider);
     final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.role == AppRole.admin,
+      (a) => a.valueOrNull?.isAdmin ?? false,
     ),);
 
     return Scaffold(

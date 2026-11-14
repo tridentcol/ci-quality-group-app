@@ -122,43 +122,42 @@ class NotificationsRepository {
 
   /// Stream de las notifs visibles al usuario dado. Merge de:
   ///   1. `targetUids array-contains uid`
-  ///   2. `targetRoles array-contains role.id`
+  ///   2. una query `targetRoles array-contains <rol>` por cada rol de
+  ///      [roles] (un usuario con varios módulos puede recibir avisos de
+  ///      varios roles). Son queries separadas, y no un `array-contains-any`,
+  ///      porque las reglas de lectura evalúan el rol del documento
+  ///      contra uno solo por consulta.
   /// Dedupe por id, sort desc por createdAt, recorta a los últimos 30 días
   /// para que el sheet no crezca indefinido (las notifs antiguas se
   /// quedan en backend pero ya no se muestran).
   Stream<List<AppNotification>> watchForUser({
     required String uid,
-    required AppRole role,
+    required Set<AppRole> roles,
   }) {
-    final byUid = _col
-        .where('targetUids', arrayContains: uid)
-        .snapshots()
-        .map(_decode);
-    final byRole = _col
-        .where('targetRoles', arrayContains: role.id)
-        .snapshots()
-        .map(_decode);
-    return _merge(byUid, byRole);
+    return _merge([
+      _col.where('targetUids', arrayContains: uid).snapshots().map(_decode),
+      for (final role in roles)
+        _col
+            .where('targetRoles', arrayContains: role.id)
+            .snapshots()
+            .map(_decode),
+    ]);
   }
 
   Stream<List<AppNotification>> _merge(
-    Stream<List<AppNotification>> a,
-    Stream<List<AppNotification>> b,
+    List<Stream<List<AppNotification>>> sources,
   ) {
     final controller = StreamController<List<AppNotification>>();
-    List<AppNotification> latestA = const [];
-    List<AppNotification> latestB = const [];
-    var hasA = false;
-    var hasB = false;
+    final latest = List<List<AppNotification>>.filled(sources.length, const []);
+    var hasData = false;
 
     void push() {
-      if (!hasA && !hasB) return;
+      if (!hasData) return;
       final byId = <String, AppNotification>{};
-      for (final n in latestA) {
-        byId[n.id] = n;
-      }
-      for (final n in latestB) {
-        byId[n.id] = n;
+      for (final list in latest) {
+        for (final n in list) {
+          byId[n.id] = n;
+        }
       }
       final cutoff = AppClock.now().subtract(const Duration(days: 30));
       final list = byId.values
@@ -168,26 +167,22 @@ class NotificationsRepository {
       controller.add(list);
     }
 
-    final subA = a.listen(
-      (data) {
-        latestA = data;
-        hasA = true;
-        push();
-      },
-      onError: controller.addError,
-    );
-    final subB = b.listen(
-      (data) {
-        latestB = data;
-        hasB = true;
-        push();
-      },
-      onError: controller.addError,
-    );
+    final subs = <StreamSubscription<List<AppNotification>>>[
+      for (var i = 0; i < sources.length; i++)
+        sources[i].listen(
+          (data) {
+            latest[i] = data;
+            hasData = true;
+            push();
+          },
+          onError: controller.addError,
+        ),
+    ];
 
     controller.onCancel = () async {
-      await subA.cancel();
-      await subB.cancel();
+      for (final sub in subs) {
+        await sub.cancel();
+      }
     };
 
     return controller.stream;
@@ -234,7 +229,7 @@ final myNotificationsProvider =
   if (profile == null) return Stream.value(const []);
   return ref.watch(notificationsRepositoryProvider).watchForUser(
         uid: profile.uid,
-        role: profile.role,
+        roles: profile.notificationRoles,
       );
 });
 

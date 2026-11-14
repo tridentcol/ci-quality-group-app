@@ -38,9 +38,11 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
           // Admin no tiene ventana de tiempo (igual que en sales/hours) —
           // solo el creador (rol hours) está limitado a las 24h.
           final canEdit = profile != null &&
-              (profile.role == AppRole.admin ||
-                  (profile.uid == entry.createdBy && entry.isEditable));
-          final canDelete = profile?.role == AppRole.admin;
+              (profile.isAdmin ||
+                  (profile.can(AppModule.material, Access.operate) &&
+                      profile.uid == entry.createdBy &&
+                      entry.isEditable));
+          final canDelete = profile?.isAdmin ?? false;
 
           // En desktop (pantalla ancha), sin este límite las fotos —
           // que están en un Row con Expanded + AspectRatio 1:1 — crecen

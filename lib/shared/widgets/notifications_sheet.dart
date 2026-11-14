@@ -165,6 +165,23 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
       return;
     }
     Navigator.of(context).pop();
+    // Un usuario puede tener varios módulos: se abre la venta en la
+    // pantalla del primero que aplica al aviso (admin > una solicitud
+    // devuelta, si puede vender > caja > ventas).
+    final profile = ref.read(currentProfileProvider).valueOrNull;
+    var effectiveRole = role;
+    if (profile != null) {
+      if (profile.isAdmin) {
+        effectiveRole = AppRole.admin;
+      } else if (notif.type == NotificationType.saleReturnedToSales &&
+          profile.can(AppModule.sales)) {
+        effectiveRole = AppRole.sales;
+      } else if (profile.can(AppModule.cashier)) {
+        effectiveRole = AppRole.cajero;
+      } else if (profile.can(AppModule.sales)) {
+        effectiveRole = AppRole.sales;
+      }
+    }
     // Cada rol abre la venta en su pantalla:
     //   sales / auditor → detalle público (excepto cuando una solicitud
     //     fue devuelta: sales necesita corregirla, así que va al form).
@@ -172,7 +189,7 @@ class _NotificationsSheetState extends ConsumerState<NotificationsSheet> {
     //     trigger es 'abono anulado' (para ver el ledger actualizado).
     //   admin → pagos cuando es proceso/cancela/pérdida/abono anulado;
     //     proceso para los demás.
-    final target = switch (role) {
+    final target = switch (effectiveRole) {
       AppRole.cajero => switch (notif.type) {
           NotificationType.paymentVoided => '/cashier/$saleId/payments',
           _ => '/cashier/$saleId',

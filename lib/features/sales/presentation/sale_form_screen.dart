@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
@@ -211,7 +210,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       final until = editing.editableUntil;
       // Admin pasa por encima de la ventana. Sales depende de ella.
       if (profile != null &&
-          profile.role != AppRole.admin &&
+          !profile.isAdmin &&
           until != null &&
           !AppClock.now().isBefore(until)) {
         _setError(
@@ -278,7 +277,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         ref.read(salesDelegationProvider).valueOrNull ??
             SalesDelegation.inactive();
     final acceptingPayment = !_isEdit &&
-        profile.role == AppRole.sales &&
+        profile.usesCashDelegation &&
         delegationAtSubmit.isCurrentlyActive;
     DelegationPaymentDraft? draftToSend;
     if (acceptingPayment) {
@@ -361,7 +360,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         SalesDelegation.inactive();
     final delegationActive = delegation.isCurrentlyActive;
     final eligibleForDelegationPayment =
-        !_isEdit && profile?.role == AppRole.sales;
+        !_isEdit && (profile?.usesCashDelegation ?? false);
     // Mantener montada la sección si la delegación está activa O si el
     // usuario ya tipeó algo (para no destruirle los datos cuando admin
     // desactiva mid-form — el banner le explica que no se guardarán).

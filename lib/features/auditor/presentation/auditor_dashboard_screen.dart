@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/widgets/hub_button.dart';
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
@@ -68,7 +69,7 @@ class _AuditorDashboardScreenState
         body: AppErrorView(error: e),
       ),
       data: (user) {
-        if (user == null || user.role != AppRole.auditor) {
+        if (user == null || !user.permissions.can(AppModule.audit)) {
           return Scaffold(
             appBar: AppBar(),
             body: const Center(
@@ -96,6 +97,7 @@ class _AuditorDashboardScreenState
     return AppBar(
       title: Text('Hola, ${user.fullName}'),
       actions: [
+        const HubButton(),
         const ThemeModeIconButton(),
         IconButton(
           tooltip: 'Cerrar sesión',

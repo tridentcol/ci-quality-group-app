@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/roles.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
@@ -49,16 +51,21 @@ class MaterialHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entriesAsync = ref.watch(recentMaterialEntriesProvider);
+    final canHours = ref.watch(currentProfileProvider.select(
+      (a) => a.valueOrNull?.can(AppModule.hours) ?? false,
+    ),);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Control de material'),
         actions: [
-          IconButton(
-            tooltip: 'Control de horas',
-            icon: const Icon(Icons.schedule_outlined),
-            onPressed: () => context.push('/hours'),
-          ),
+          const HubButton(),
+          if (canHours)
+            IconButton(
+              tooltip: 'Control de horas',
+              icon: const Icon(Icons.schedule_outlined),
+              onPressed: () => context.push('/hours'),
+            ),
           const NotificationsBell(),
           const ThemeModeIconButton(),
           IconButton(
