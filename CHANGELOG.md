@@ -9,6 +9,8 @@ celulares acepten la actualización sobre la versión anterior.
 
 ## [Unreleased]
 
+## [1.9.1+24] — 2026-11-19
+
 ### Corregido
 - **Caja en web: error ilegible al mover una solicitud.** Al tocar
   *Iniciar proceso*, *Procesar*, *Devolver* o *Cancelar* desde el
