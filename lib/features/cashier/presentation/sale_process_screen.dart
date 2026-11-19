@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/roles.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
@@ -211,8 +212,7 @@ class _DetailsCard extends ConsumerWidget {
                 .watch(paymentsBySaleProvider(sale.id))
                 .valueOrNull
                 ?.where(
-                  (p) =>
-                      p.payerName != null && p.payerName!.trim().isNotEmpty,
+                  (p) => p.payerName != null && p.payerName!.trim().isNotEmpty,
                 )
                 .map((p) => p.payerName!)
                 .firstOrNull ??
@@ -223,7 +223,10 @@ class _DetailsCard extends ConsumerWidget {
         child: Column(
           children: [
             _Row(label: 'Cliente', value: sale.providerName),
-            _Row(label: 'Documento', value: '${sale.documentType} · ${sale.documentNumber}'),
+            _Row(
+              label: 'Documento',
+              value: '${sale.documentType} · ${sale.documentNumber}',
+            ),
             const Divider(height: 24),
             _ItemsList(items: sale.items),
             if (fallbackPayer.isNotEmpty) ...[
@@ -248,14 +251,41 @@ class _DetailsCard extends ConsumerWidget {
   }
 }
 
-class _ActionsBar extends ConsumerWidget {
+class _ActionsBar extends ConsumerStatefulWidget {
   const _ActionsBar({required this.sale});
   final Sale sale;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ActionsBar> createState() => _ActionsBarState();
+}
+
+class _ActionsBarState extends ConsumerState<_ActionsBar> {
+  // Un doble toque lanzaba dos transacciones: la segunda encontraba la
+  // venta ya en proceso y fallaba aunque la primera hubiera funcionado.
+  bool _busy = false;
+
+  Sale get sale => widget.sale;
+
+  Future<void> _guard(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profile = ref.watch(currentProfileProvider).valueOrNull;
     if (profile == null) {
+      return const SizedBox.shrink();
+    }
+    final canOperate = profile.can(AppModule.cashier, Access.operate);
+    final isFinal =
+        sale.state == SaleState.procesada || sale.state == SaleState.cancelada;
+    if (!canOperate && !isFinal) {
       return const SizedBox.shrink();
     }
     // Cuando la venta llegó pre-cobrada por sales bajo delegación, el
@@ -264,10 +294,8 @@ class _ActionsBar extends ConsumerWidget {
     // banner reflejan ese rol.
     final verification = sale.isDelegationPrepaid;
     final takeLabel = verification ? 'Verificar pago' : 'Iniciar proceso';
-    final processLabel =
-        verification ? 'Confirmar recibido' : 'Procesar';
-    final returnLabel =
-        verification ? 'Reportar discrepancia' : 'Devolver';
+    final processLabel = verification ? 'Confirmar recibido' : 'Procesar';
+    final returnLabel = verification ? 'Reportar discrepancia' : 'Devolver';
     final actions = <Widget>[];
     if (verification &&
         (sale.state == SaleState.generada ||
@@ -281,7 +309,9 @@ class _ActionsBar extends ConsumerWidget {
         actions
           ..add(
             FilledButton.icon(
-              onPressed: () => _takeRequest(context, ref, profile),
+              onPressed: _busy
+                  ? null
+                  : () => _guard(() => _takeRequest(context, ref, profile)),
               icon: const Icon(Icons.play_arrow_outlined),
               label: Text(takeLabel),
             ),
@@ -289,7 +319,9 @@ class _ActionsBar extends ConsumerWidget {
           ..add(const SizedBox(height: 10))
           ..add(
             OutlinedButton.icon(
-              onPressed: () => _cancel(context, ref, profile),
+              onPressed: _busy
+                  ? null
+                  : () => _guard(() => _cancel(context, ref, profile)),
               icon: const Icon(Icons.close),
               label: const Text('Cancelar'),
             ),
@@ -298,7 +330,9 @@ class _ActionsBar extends ConsumerWidget {
         actions
           ..add(
             FilledButton.icon(
-              onPressed: () => _process(context, ref, profile),
+              onPressed: _busy
+                  ? null
+                  : () => _guard(() => _process(context, ref, profile)),
               icon: const Icon(Icons.check_circle_outline),
               label: Text(processLabel),
             ),
@@ -306,7 +340,9 @@ class _ActionsBar extends ConsumerWidget {
           ..add(const SizedBox(height: 10))
           ..add(
             OutlinedButton.icon(
-              onPressed: () => _returnToSales(context, ref, profile),
+              onPressed: _busy
+                  ? null
+                  : () => _guard(() => _returnToSales(context, ref, profile)),
               icon: const Icon(Icons.undo_outlined),
               label: Text(returnLabel),
             ),
@@ -314,7 +350,9 @@ class _ActionsBar extends ConsumerWidget {
           ..add(const SizedBox(height: 10))
           ..add(
             OutlinedButton.icon(
-              onPressed: () => _cancel(context, ref, profile),
+              onPressed: _busy
+                  ? null
+                  : () => _guard(() => _cancel(context, ref, profile)),
               icon: const Icon(Icons.close),
               label: const Text('Cancelar'),
             ),
@@ -387,13 +425,11 @@ class _ActionsBar extends ConsumerWidget {
     final isVerification = sale.isDelegationPrepaid;
     final reason = await _askReason(
       context,
-      title:
-          isVerification ? 'Reportar discrepancia' : 'Devolver solicitud',
+      title: isVerification ? 'Reportar discrepancia' : 'Devolver solicitud',
       hint: isVerification
           ? 'Describe qué no cuadra (monto, transferencia, etc.)'
           : 'Motivo (opcional)',
-      confirmLabel:
-          isVerification ? 'Reportar discrepancia' : 'Devolver',
+      confirmLabel: isVerification ? 'Reportar discrepancia' : 'Devolver',
       requireText: isVerification,
     );
     if (reason == null) return;
@@ -550,8 +586,8 @@ class _ItemsList extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color:
-                  theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -752,8 +788,8 @@ class _DelegationPaymentDetail extends ConsumerWidget {
     final delegationPayments =
         payments.where((p) => p.createdViaDelegation).toList();
     if (delegationPayments.isEmpty) return const SizedBox.shrink();
-    final pending = sale.state == SaleState.generada ||
-        sale.state == SaleState.enProceso;
+    final pending =
+        sale.state == SaleState.generada || sale.state == SaleState.enProceso;
     return _DelegationDetailCard(
       payments: delegationPayments,
       pending: pending,
@@ -790,9 +826,7 @@ class _DelegationDetailCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  pending
-                      ? Icons.fact_check_outlined
-                      : Icons.verified_outlined,
+                  pending ? Icons.fact_check_outlined : Icons.verified_outlined,
                   color: accent,
                   size: 20,
                 ),

@@ -9,6 +9,18 @@ celulares acepten la actualización sobre la versión anterior.
 
 ## [Unreleased]
 
+### Corregido
+- **Caja en web: error ilegible al mover una solicitud.** Al tocar
+  *Iniciar proceso*, *Procesar*, *Devolver* o *Cancelar* desde el
+  navegador, cualquier falla salía como "Dart exception thrown from
+  converted Future…". Ahora se muestra el motivo real en español (por
+  ejemplo, que la solicitud ya no está pendiente).
+- **Doble toque en las acciones de caja.** Los botones se desactivan
+  mientras la acción está en curso; antes un doble toque lanzaba la
+  operación dos veces y la segunda fallaba.
+- **Caja en modo *Ver*.** Quien solo tiene permiso de ver en caja ya no ve
+  botones de acción que las reglas le iban a rechazar.
+
 ## [1.9.0+23] — 2026-11-14
 
 ### Agregado

@@ -1,3 +1,6 @@
+import '_unbox_error_io.dart'
+    if (dart.library.js_interop) '_unbox_error_web.dart';
+
 /// Mapper de errores de Firebase / Firestore a mensajes en español
 /// amigables. Centralizado aquí para no repetir el `switch` enorme en cada
 /// catch de la app.
@@ -11,7 +14,7 @@
 /// }
 /// ```
 String friendlyError(Object error) {
-  final raw = error.toString();
+  final raw = unboxError(error).toString();
   // FirebaseAuthException, FirebaseException, etc. exponen `code` pero al
   // hacer `toString()` aparece embebido como `[plugin/code] mensaje`.
   // Extraemos el code y mapeamos.
@@ -24,8 +27,8 @@ String friendlyError(Object error) {
   }
 
   // Errores no-Firebase: descartamos la traza y devolvemos solo el mensaje.
-  if (raw.startsWith('Exception: ')) {
-    return raw.substring('Exception: '.length);
+  for (final prefix in const ['Exception: ', 'Bad state: ']) {
+    if (raw.startsWith(prefix)) return raw.substring(prefix.length);
   }
   if (raw.length > 160) {
     return 'Algo salió mal. Intenta de nuevo.';
