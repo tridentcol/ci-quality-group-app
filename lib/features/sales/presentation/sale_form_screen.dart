@@ -47,6 +47,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _docNumberCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _docFieldKey = GlobalKey<FormFieldState<String>>();
 
   DateTime _date = AppClock.now();
   String _documentType = 'Cédula';
@@ -169,6 +170,9 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     // respetarlo.
     if (_ownsAutofill(_docNumberCtrl, _autofilledDoc)) {
       _autofilledDoc = _applyAutofill(_docNumberCtrl, _autofilledDoc, info.document);
+      // Con el valor ya puesto, se quita el aviso de "obligatorio" que
+      // hubiera quedado de antes (la validación corre al perder el foco).
+      if (info.document != null) _docFieldKey.currentState?.validate();
     }
     if (_ownsAutofill(_phoneCtrl, _autofilledPhone)) {
       _autofilledPhone = _applyAutofill(_phoneCtrl, _autofilledPhone, info.phone);
@@ -534,6 +538,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
               ),
               const SizedBox(height: 12),
               TextFormField(
+                key: _docFieldKey,
                 controller: _docNumberCtrl,
                 keyboardType: TextInputType.text,
                 decoration: const InputDecoration(
