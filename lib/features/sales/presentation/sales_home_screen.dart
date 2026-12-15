@@ -37,6 +37,11 @@ class SalesHomeScreen extends ConsumerWidget {
         title: const Text('Control de ventas'),
         actions: [
           const HubButton(),
+          IconButton(
+            tooltip: 'Clientes',
+            icon: const Icon(Icons.groups_outlined),
+            onPressed: () => context.push('/sales/clients'),
+          ),
           const NotificationsBell(),
           const ThemeModeIconButton(),
           IconButton(

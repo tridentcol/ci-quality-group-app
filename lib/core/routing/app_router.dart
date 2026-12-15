@@ -47,6 +47,8 @@ import '../../features/material/presentation/material_entry_form_screen.dart';
 import '../../features/material/presentation/material_home_screen.dart';
 import '../../features/sales/data/sales_repository.dart';
 import '../../features/sales/domain/sale.dart';
+import '../../features/sales/presentation/client_detail_screen.dart';
+import '../../features/sales/presentation/clients_screen.dart';
 import '../../features/sales/presentation/sale_detail_screen.dart';
 import '../../features/sales/presentation/sale_form_screen.dart';
 import '../../features/sales/presentation/sales_home_screen.dart';
@@ -289,6 +291,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'new',
             builder: (_, __) => const SaleFormScreen(),
+          ),
+          // `clients` va antes de `:id` para que no se lo trague como id.
+          GoRoute(
+            path: 'clients',
+            builder: (_, __) => const ClientsScreen(),
+            routes: [
+              GoRoute(
+                path: ':key',
+                builder: (_, state) => ClientDetailScreen(
+                  clientKey: state.pathParameters['key']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: ':id',

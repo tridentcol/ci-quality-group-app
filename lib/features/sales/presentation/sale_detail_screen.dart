@@ -9,6 +9,7 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/text_match.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/hero_banner.dart';
@@ -176,6 +177,17 @@ class _SaleDetailBody extends ConsumerWidget {
                   _Row(label: 'Cliente', value: sale.providerName),
                   if (sale.clientPhone?.trim().isNotEmpty ?? false)
                     _Row(label: 'Teléfono', value: sale.clientPhone!),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => context.push(
+                        '/sales/clients/'
+                        '${Uri.encodeComponent(normalizeForMatch(sale.providerName))}',
+                      ),
+                      icon: const Icon(Icons.history_outlined, size: 18),
+                      label: const Text('Ver historial del cliente'),
+                    ),
+                  ),
                   _Row(
                     label: 'Comisionista',
                     value: (sale.commissionAgent?.trim().isNotEmpty ?? false)
