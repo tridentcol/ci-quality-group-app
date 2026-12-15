@@ -1,25 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/sale.dart';
+import '../../domain/sales_filters.dart';
 
-/// Filtro rápido por estado de entrega de las ventas. Las ventas anteriores
-/// al seguimiento de entrega (sin estado) solo aparecen en [all].
-enum DeliveryFilter {
-  all('Todas'),
-  pending('Entrega pendiente'),
-  delivered('Entregadas');
-
-  const DeliveryFilter(this.label);
-  final String label;
-
-  bool matches(Sale s) => switch (this) {
-        DeliveryFilter.all => true,
-        DeliveryFilter.pending => s.delivery == DeliveryStatus.pending,
-        DeliveryFilter.delivered => s.isDelivered,
-      };
-
-  int count(Iterable<Sale> sales) => sales.where(matches).length;
-}
+export '../../domain/sales_filters.dart' show DeliveryFilter;
 
 /// Fila de chips con el conteo de cada estado. El texto lleva el estado y la
 /// cantidad (no depende del color) y cada chip se anuncia completo a los

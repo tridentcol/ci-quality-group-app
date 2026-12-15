@@ -89,6 +89,31 @@ Ejemplo bueno:
 Future<int> renameItem({ ... }) async { ... }
 ```
 
+## Listas, búsqueda y accesibilidad
+
+Principio: **menos pantallas, una búsqueda que sirva para cualquier consulta y
+accesibilidad completa.**
+
+- **Una lista = una pantalla.** Lo reciente va arriba (orden descendente por
+  fecha) y no hay secciones "recientes" ni pantallas aparte para consultar el
+  historial. Para ver todo lo de un cliente se busca al cliente en la lista
+  (si queda uno solo, arriba aparece su resumen).
+- **Buscador común**: `SearchFilterHeader` (`shared/widgets/`) arriba de toda
+  lista: campo de texto que filtra mientras se escribe, botón de filtros con
+  contador, chips de filtros activos que se quitan con un toque, filtros
+  rápidos visibles y una línea de resumen (cuántos y cuánto suman). Los
+  filtros se modelan como una clase inmutable con `matches` (`SalesFilters`,
+  `ExpenseFilters`, `MaterialFilters`) y la hoja de filtros usa
+  `FilterSheetScaffold`. El texto libre exige que cada palabra aparezca, en
+  cualquier orden, normalizado (`normalizeForMatch`).
+- **Estado visible sin depender del color**: etiqueta de texto + ícono
+  (p. ej. "Entrega pendiente"), y color ámbar (`AppColors.warning`) para lo
+  pendiente y verde (`AppColors.success`) para lo cumplido.
+- **Accesibilidad**: tarjetas de lista con un solo `Semantics` que anuncia el
+  resumen completo (`excludeSemantics`), chips de filtro con etiqueta y conteo,
+  títulos de sección con `Semantics(header: true)`, resúmenes de resultado con
+  `liveRegion`, tooltips en todo botón de ícono y zonas táctiles de 48 px.
+
 ## Riverpod
 
 - **No mezcles `ref.read` y `ref.watch` al voleo.** `watch` en build,

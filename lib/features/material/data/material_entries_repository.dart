@@ -338,6 +338,17 @@ final materialEntriesByRangeProvider = StreamProvider.family
       .watchByDateRange(range.start, range.end);
 });
 
+/// Todos los movimientos de material de la historia, para buscar y filtrar
+/// sin límite de fechas.
+final materialHistoryProvider =
+    StreamProvider.autoDispose<List<MaterialEntry>>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(materialEntriesRepositoryProvider).watchByDateRange(
+        DateTime(2020),
+        DateTime.now().add(const Duration(days: 1)),
+      );
+});
+
 final recentMaterialEntriesProvider =
     StreamProvider.autoDispose<List<MaterialEntry>>((ref) {
   ref.watch(authStateProvider);

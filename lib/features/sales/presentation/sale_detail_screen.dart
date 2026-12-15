@@ -9,7 +9,6 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
-import '../../../core/utils/text_match.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/hero_banner.dart';
@@ -181,8 +180,7 @@ class _SaleDetailBody extends ConsumerWidget {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: () => context.push(
-                        '/sales/clients/'
-                        '${Uri.encodeComponent(normalizeForMatch(sale.providerName))}',
+                        '/sales?client=${Uri.encodeQueryComponent(sale.providerName)}',
                       ),
                       icon: const Icon(Icons.history_outlined, size: 18),
                       label: const Text('Ver historial del cliente'),
@@ -327,7 +325,7 @@ class _DeliveryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final delivered = sale.isDelivered;
-    final color = delivered ? AppColors.success : theme.colorScheme.tertiary;
+    final color = delivered ? AppColors.success : AppColors.warning;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),

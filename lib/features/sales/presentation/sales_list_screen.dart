@@ -5,11 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
-import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/hero_banner.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../admin/presentation/admin_shell.dart';
@@ -17,8 +14,7 @@ import '../../cashier/data/cashier_repository.dart';
 import '../data/sales_repository.dart';
 import '../domain/payment.dart';
 import '../domain/sale.dart';
-import 'widgets/delivery_filter_bar.dart';
-import 'widgets/sale_card.dart';
+import 'widgets/sales_search_view.dart';
 
 /// Listado de ventas con filtros por rango de fechas, métricas y exportación.
 /// Disponible para el admin (también lo reusan otros roles con el rango oculto).
@@ -34,8 +30,6 @@ class SalesListScreen extends ConsumerStatefulWidget {
 class _SalesListScreenState extends ConsumerState<SalesListScreen> {
   late DateTime _start;
   late DateTime _end;
-  String _query = '';
-  DeliveryFilter _delivery = DeliveryFilter.all;
   bool _exporting = false;
 
   @override
@@ -89,9 +83,8 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sales = ref.watch(
-      salesByRangeProvider(SalesDateRange(start: _start, end: _end)),
-    );
+    final range = SalesDateRange(start: _start, end: _end);
+    final sales = ref.watch(salesByRangeProvider(range));
     return Scaffold(
       drawer: adminDrawerOrNull(context, '/admin/sales'),
       appBar: AppBar(
@@ -120,7 +113,6 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
       ),
       body: Column(
         children: [
-          _RangeAndStats(sales: sales.valueOrNull ?? const []),
           RangeFilterBar(
             start: _start,
             end: _end,
@@ -129,114 +121,26 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
               _end = r.end;
             }),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Buscar por consecutivo, cliente, material…',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-            ),
-          ),
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async => ref.invalidate(salesByRangeProvider(
-                SalesDateRange(start: _start, end: _end),
-              ),),
-              child: sales.when(
-                loading: () => const SkeletonList(),
-                error: (e, _) => AppErrorView(
-                  error: e,
-                  onRetry: () => ref.invalidate(salesByRangeProvider(
-                    SalesDateRange(start: _start, end: _end),
-                  ),),
-                ),
-                data: (data) {
-                  final q = _query;
-                  final filtered = q.isEmpty
-                      ? data
-                      : data.where((s) {
-                          return s.consecutive.toLowerCase().contains(q) ||
-                              s.providerName.toLowerCase().contains(q) ||
-                              s.material.toLowerCase().contains(q) ||
-                              (s.materialVariant ?? '')
-                                  .toLowerCase()
-                                  .contains(q) ||
-                              s.payerName.toLowerCase().contains(q);
-                        }).toList();
-
-                  // Los conteos del filtro de entrega parten de lo que ya pasó
-                  // la búsqueda, para que cuadren con lo que se verá.
-                  final byDelivery =
-                      filtered.where(_delivery.matches).toList();
-                  final Widget body = byDelivery.isEmpty
-                      ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            EmptyState(
-                              icon: Icons.receipt_long_outlined,
-                              title: data.isEmpty
-                                  ? 'Sin ventas en el rango'
-                                  : 'Sin coincidencias',
-                              message: data.isEmpty
-                                  ? 'Cambia el rango o registra una nueva venta.'
-                                  : 'Prueba con otra palabra clave o quita el '
-                                      'filtro de entrega.',
-                            ),
-                          ],
-                        )
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                          itemCount: byDelivery.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, i) {
-                            final sale = byDelivery[i];
-                            return SaleCard(
-                              sale: sale,
-                              onTap: () => context.push('/sales/${sale.id}'),
-                            );
-                          },
-                        );
-                  return Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: DeliveryFilterBar(
-                            sales: filtered,
-                            selected: _delivery,
-                            onChanged: (f) => setState(() => _delivery = f),
-                          ),
-                        ),
-                      ),
-                      Expanded(child: body),
-                    ],
-                  );
-                },
+            child: sales.when(
+              loading: () => const SkeletonList(),
+              error: (e, _) => AppErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(salesByRangeProvider(range)),
+              ),
+              data: (data) => SalesSearchView(
+                // El rango cambia el universo de ventas: se reinicia el
+                // buscador para no arrastrar filtros de otro periodo.
+                key: ValueKey('$_start-$_end'),
+                sales: data,
+                showDateRange: false,
+                onRefresh: () async =>
+                    ref.invalidate(salesByRangeProvider(range)),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RangeAndStats extends StatelessWidget {
-  const _RangeAndStats({required this.sales});
-
-  final List<Sale> sales;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = sales.fold<num>(0, (sum, s) => sum + s.totalValue);
-    return HeroBanner(
-      title: 'Total del rango',
-      primaryValue: formatCop(total),
-      secondary: '${sales.length} venta${sales.length == 1 ? '' : 's'}',
     );
   }
 }

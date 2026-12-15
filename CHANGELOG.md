@@ -7,6 +7,40 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [1.10.0+25] — 2026-12-15
+
+### Agregado
+- **Teléfono del cliente** en la venta; se guarda y se autocompleta con el
+  de su última venta, igual que la cédula. Aparece en el detalle, en caja y
+  en el Excel (columna nueva al final).
+- **Estado de entrega** de cada venta: Pendiente o Entregada. Al marcarla
+  entregada se toma la foto, la fecha y hora se llenan con el momento y se
+  pueden corregir (por si se carga después). Se puede hacer al crear la venta
+  o luego desde su detalle, sin límite de 24 h.
+- **Control de material sincronizado con ventas**: al entregar una venta se
+  genera sola la salida de material de cada ítem; si se edita la venta o su
+  entrega, la salida se actualiza; si se desmarca o se anula la venta, se
+  borra. Las salidas de una venta indican de qué venta vienen.
+- **Costo de compra** en los ingresos de material (opcional al registrar;
+  solo la gerencia lo ve).
+- **Utilidad** (administrador): ventas procesadas − costo de lo vendido
+  (costo promedio de lo que ha entrado) − gastos − pérdidas, por material,
+  por cliente y por venta, más las existencias de cada material. Avisa qué
+  parte de las ventas no tiene costo cargado y permite cargarlo rápido.
+
+### Cambiado
+- **Caja en una sola pantalla**: se eliminó el paso de "iniciar proceso". Desde
+  la venta se cobra (o se procesa sin cobrar) y el primer abono la procesa
+  automáticamente; el historial de abonos, el plazo y la pérdida están en la
+  misma pantalla.
+- **Búsqueda y filtros en las listas** de ventas, gastos y material: se
+  escribe lo que se busca y se afina con filtros (estado, entrega, cobro,
+  cliente, material, fechas, valor, orden…), con chips de lo aplicado y un
+  resumen de cuántos resultados hay y cuánto suman. Al buscar a un cliente
+  aparece su resumen e historial completo. Lo más reciente siempre va arriba.
+- Estado de entrega visible en cada venta con etiqueta de texto, y mejoras de
+  accesibilidad (lectura de tarjetas, filtros y fotos con lector de pantalla).
+
 ## [Unreleased]
 
 ## [1.9.1+24] — 2026-11-19

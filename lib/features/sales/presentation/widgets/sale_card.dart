@@ -182,7 +182,7 @@ class _DeliveryLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final delivered = sale.isDelivered;
-    final color = delivered ? AppColors.success : theme.colorScheme.tertiary;
+    final color = delivered ? AppColors.success : AppColors.warning;
     final text = delivered
         ? 'Entregada${sale.deliveredAt == null ? '' : ' · ${formatDateTime(sale.deliveredAt!)}'}'
         : 'Entrega pendiente';

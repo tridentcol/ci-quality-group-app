@@ -12,11 +12,14 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/hero_banner.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
+import '../../../shared/widgets/search_filter_header.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/expenses_repository.dart';
+import '../domain/expense_filters.dart';
 import '../domain/expense.dart';
 import 'widgets/expense_card.dart';
+import 'widgets/expense_filter_sheet.dart';
 
 /// Gastos de bodega del rango seleccionado (por defecto el mes natural).
 /// La ven admin, cajero y hours.
@@ -31,6 +34,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
   late DateTime _start;
   late DateTime _end;
   bool _exporting = false;
+  ExpenseFilters _filters = const ExpenseFilters();
 
   @override
   void initState() {
@@ -73,8 +77,10 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
     );
     final range = ExpensesDateRange(start: _start, end: _end);
     final expensesAsync = ref.watch(expensesByRangeProvider(range));
-    final expenses = expensesAsync.valueOrNull ?? const [];
+    final all = expensesAsync.valueOrNull ?? const <Expense>[];
+    final expenses = all.where(_filters.matches).toList();
     final total = expenses.fold<num>(0, (sum, e) => sum + e.amount);
+    final withoutPhoto = all.where((e) => !e.hasPhoto).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -92,7 +98,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
           const HubButton(),
           if (isAdmin)
             IconButton(
-              tooltip: 'Exportar a Excel (rango actual)',
+              tooltip: 'Exportar a Excel (lo que se ve)',
               onPressed: _exporting ? null : () => _export(expenses),
               icon: _exporting
                   ? const SizedBox(
@@ -126,6 +132,84 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
               _end = r.end;
             }),
           ),
+          SearchFilterHeader(
+            hint: 'Buscar descripción, categoría, quién pagó…',
+            query: _filters.query,
+            onQueryChanged: (q) =>
+                setState(() => _filters = _filters.copyWith(query: q)),
+            activeCount: _filters.activeCount,
+            active: [
+              if (_filters.category != null)
+                ActiveFilter(
+                  label: 'Categoría: ${_filters.category}',
+                  onRemove: () => setState(
+                    () => _filters = _filters.copyWith(clearCategory: true),
+                  ),
+                ),
+              if (_filters.paidBy != null)
+                ActiveFilter(
+                  label: 'Pagó: ${_filters.paidBy}',
+                  onRemove: () => setState(
+                    () => _filters = _filters.copyWith(clearPaidBy: true),
+                  ),
+                ),
+              if (_filters.photo != PhotoFilter.all)
+                ActiveFilter(
+                  label: _filters.photo.label,
+                  onRemove: () => setState(
+                    () => _filters = _filters.copyWith(photo: PhotoFilter.all),
+                  ),
+                ),
+              if (_filters.minAmount != null || _filters.maxAmount != null)
+                ActiveFilter(
+                  label: 'Valor ${_filters.minAmount == null ? '' : 'desde ${formatCop(_filters.minAmount!)} '}'
+                      '${_filters.maxAmount == null ? '' : 'hasta ${formatCop(_filters.maxAmount!)}'}'
+                          .trim(),
+                  onRemove: () => setState(
+                    () => _filters = _filters.copyWith(
+                      clearMinAmount: true,
+                      clearMaxAmount: true,
+                    ),
+                  ),
+                ),
+            ],
+            onOpenFilters: () async {
+              final r = await showExpenseFilterSheet(
+                context,
+                initial: _filters,
+                expenses: all,
+              );
+              if (r != null) setState(() => _filters = r);
+            },
+            onClearAll: () => setState(() => _filters = const ExpenseFilters()),
+            summary: '${expenses.length} '
+                '${expenses.length == 1 ? 'gasto' : 'gastos'} · ${formatCop(total)}',
+            quick: withoutPhoto == 0 && _filters.photo == PhotoFilter.all
+                ? null
+                : Semantics(
+                    button: true,
+                    selected: _filters.photo == PhotoFilter.withoutPhoto,
+                    label: 'Sin foto del soporte, $withoutPhoto gastos',
+                    excludeSemantics: true,
+                    onTap: () => setState(
+                      () => _filters = _filters.copyWith(
+                        photo: _filters.photo == PhotoFilter.withoutPhoto
+                            ? PhotoFilter.all
+                            : PhotoFilter.withoutPhoto,
+                      ),
+                    ),
+                    child: FilterChip(
+                      avatar: const Icon(Icons.no_photography_outlined, size: 18),
+                      label: Text('Sin foto ($withoutPhoto)'),
+                      selected: _filters.photo == PhotoFilter.withoutPhoto,
+                      onSelected: (on) => setState(
+                        () => _filters = _filters.copyWith(
+                          photo: on ? PhotoFilter.withoutPhoto : PhotoFilter.all,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async =>
@@ -137,15 +221,22 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
                   onRetry: () =>
                       ref.invalidate(expensesByRangeProvider(range)),
                 ),
-                data: (list) {
+                data: (data) {
+                  final list = data.where(_filters.matches).toList();
                   if (list.isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [
+                      children: [
                         EmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Sin gastos en este rango',
-                          message: 'Toca "Nuevo gasto" para registrar el primero.',
+                          icon: data.isEmpty
+                              ? Icons.receipt_long_outlined
+                              : Icons.search_off_outlined,
+                          title: data.isEmpty
+                              ? 'Sin gastos en este rango'
+                              : 'Ningún gasto coincide',
+                          message: data.isEmpty
+                              ? 'Toca "Nuevo gasto" para registrar el primero.'
+                              : 'Prueba con otra palabra o quita algún filtro.',
                         ),
                       ],
                     );

@@ -10,15 +10,27 @@ import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../../core/utils/dates.dart';
+import '../../../shared/widgets/search_filter_header.dart';
 import '../data/material_entries_repository.dart';
+import '../domain/material_filters.dart';
+import 'widgets/material_filter_sheet.dart';
 import '../domain/material_entry.dart';
 import 'widgets/material_entry_card.dart';
 
 /// Pantalla operativa del control de material: lista de movimientos
 /// recientes (ingreso Y salida) + registrar uno nuevo. Mismo rol que ve
 /// `/hours` (más admin) — ver `docs/data-model.md` → tabla de roles.
-class MaterialHomeScreen extends ConsumerWidget {
+class MaterialHomeScreen extends ConsumerStatefulWidget {
   const MaterialHomeScreen({super.key});
+
+  @override
+  ConsumerState<MaterialHomeScreen> createState() =>
+      _MaterialHomeScreenState();
+}
+
+class _MaterialHomeScreenState extends ConsumerState<MaterialHomeScreen> {
+  MaterialFilters _filters = const MaterialFilters();
 
   Future<void> _openRegisterSheet(BuildContext context) async {
     final type = await showModalBottomSheet<MaterialMovementType>(
@@ -48,9 +60,41 @@ class MaterialHomeScreen extends ConsumerWidget {
     }
   }
 
+  List<ActiveFilter> _activeChips() {
+    final f = _filters;
+    void set(MaterialFilters n) => setState(() => _filters = n);
+    return [
+      if (f.movement != MovementFilter.all)
+        ActiveFilter(
+          label: f.movement.label,
+          onRemove: () => set(f.copyWith(movement: MovementFilter.all)),
+        ),
+      if (f.origin != OriginFilter.all)
+        ActiveFilter(
+          label: 'Origen: ${f.origin.label}',
+          onRemove: () => set(f.copyWith(origin: OriginFilter.all)),
+        ),
+      if (f.material != null)
+        ActiveFilter(
+          label: 'Material: ${f.material}',
+          onRemove: () => set(f.copyWith(clearMaterial: true)),
+        ),
+      if (f.counterparty != null)
+        ActiveFilter(
+          label: f.counterparty!,
+          onRemove: () => set(f.copyWith(clearCounterparty: true)),
+        ),
+      if (f.range != null)
+        ActiveFilter(
+          label: '${formatDate(f.range!.start)} – ${formatDate(f.range!.end)}',
+          onRemove: () => set(f.copyWith(clearRange: true)),
+        ),
+    ];
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entriesAsync = ref.watch(recentMaterialEntriesProvider);
+  Widget build(BuildContext context) {
+    final entriesAsync = ref.watch(materialHistoryProvider);
     final canHours = ref.watch(currentProfileProvider.select(
       (a) => a.valueOrNull?.can(AppModule.hours) ?? false,
     ),);
@@ -80,40 +124,107 @@ class MaterialHomeScreen extends ConsumerWidget {
         icon: const Icon(Icons.add_a_photo_outlined),
         label: const Text('Registrar movimiento'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(recentMaterialEntriesProvider),
-        child: entriesAsync.when(
-          loading: () => const SkeletonList(),
-          error: (e, _) => AppErrorView(
-            error: e,
-            onRetry: () => ref.invalidate(recentMaterialEntriesProvider),
-          ),
-          data: (entries) {
-            if (entries.isEmpty) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  EmptyState(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Sin movimientos registrados',
-                    message:
-                        'Toca "Registrar movimiento" para cargar el primero.',
-                  ),
-                ],
-              );
-            }
-            return ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              itemCount: entries.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => MaterialEntryCard(
-                entry: entries[i],
-                onTap: () => context.push('/material/${entries[i].id}'),
-              ),
-            );
-          },
+      body: entriesAsync.when(
+        loading: () => const SkeletonList(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(materialHistoryProvider),
         ),
+        data: (all) {
+          final withoutMovement =
+              _filters.copyWith(movement: MovementFilter.all);
+          final base = all.where(withoutMovement.matches).toList();
+          final results = all.where(_filters.matches).toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+          final inQty = results
+              .where((e) => e.type == MaterialMovementType.ingreso)
+              .length;
+          final outQty = results.length - inQty;
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(materialHistoryProvider),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SearchFilterHeader(
+                    hint: 'Buscar material, empresa, placa, venta…',
+                    query: _filters.query,
+                    onQueryChanged: (q) => setState(
+                      () => _filters = _filters.copyWith(query: q),
+                    ),
+                    activeCount: _filters.activeCount,
+                    active: _activeChips(),
+                    onOpenFilters: () async {
+                      final r = await showMaterialFilterSheet(
+                        context,
+                        initial: _filters,
+                        entries: all,
+                      );
+                      if (r != null) setState(() => _filters = r);
+                    },
+                    onClearAll: () =>
+                        setState(() => _filters = const MaterialFilters()),
+                    summary: '${results.length} movimiento'
+                        '${results.length == 1 ? '' : 's'} · '
+                        '$inQty ingreso${inQty == 1 ? '' : 's'}, '
+                        '$outQty salida${outQty == 1 ? '' : 's'}',
+                    quick: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final m in MovementFilter.values)
+                          Semantics(
+                            button: true,
+                            selected: _filters.movement == m,
+                            label: '${m.label}, ${m.count(base)} movimientos',
+                            excludeSemantics: true,
+                            onTap: () => setState(
+                              () => _filters = _filters.copyWith(movement: m),
+                            ),
+                            child: ChoiceChip(
+                              label: Text('${m.label} (${m.count(base)})'),
+                              selected: _filters.movement == m,
+                              onSelected: (_) => setState(
+                                () =>
+                                    _filters = _filters.copyWith(movement: m),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (results.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: all.isEmpty
+                          ? Icons.inventory_2_outlined
+                          : Icons.search_off_outlined,
+                      title: all.isEmpty
+                          ? 'Sin movimientos registrados'
+                          : 'Ningún movimiento coincide',
+                      message: all.isEmpty
+                          ? 'Toca "Registrar movimiento" para cargar el primero.'
+                          : 'Prueba con otra palabra o quita algún filtro.',
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    sliver: SliverList.separated(
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemCount: results.length,
+                      itemBuilder: (context, i) => MaterialEntryCard(
+                        entry: results[i],
+                        onTap: () => context.push('/material/${results[i].id}'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
