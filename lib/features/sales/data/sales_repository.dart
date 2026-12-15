@@ -125,6 +125,7 @@ class SalesRepository {
     // `newSaleRef()` y subió las fotos, las pasa aquí.
     DocumentReference<Map<String, dynamic>>? saleRef,
     List<String> photoUrls = const [],
+    String? clientPhone,
   }) async {
     assert(items.isNotEmpty, 'createSale requiere al menos un item.');
     final now = AppClock.now();
@@ -202,6 +203,7 @@ class SalesRepository {
         financialStatus: financialStatus,
         createdWithDelegationPayment: hasDelegationPayment,
         photoUrls: photoUrls,
+        clientPhone: clientPhone,
       );
 
       txn.set(_counterRef, {'value': next}, SetOptions(merge: true));
@@ -295,9 +297,13 @@ class SalesRepository {
     String? commissionAgent,
     bool clearCommissionAgent = false,
     List<String>? photoUrls,
+    String? clientPhone,
+    bool clearClientPhone = false,
   }) async {
     final basePatch = <String, dynamic>{
       if (photoUrls != null) 'photoUrls': photoUrls,
+      if (clearClientPhone) 'clientPhone': null
+      else if (clientPhone != null) 'clientPhone': clientPhone,
       if (date != null) 'date': Timestamp.fromDate(AppClock.toInstant(date)),
       if (documentType != null) 'documentType': documentType,
       if (documentNumber != null) 'documentNumber': documentNumber,
@@ -430,11 +436,9 @@ class SalesRepository {
     });
   }
 
-  /// Número de documento de la venta más reciente de un cliente (por
-  /// `providerName`), o null si no hay ninguna con documento cargado.
-  /// Sirve para autocompletar la cédula al elegir un cliente ya conocido:
-  /// la primera vez que se le carga la cédula en una venta, la próxima
-  /// queda disponible para autocompletarse.
+  /// Cédula y teléfono más recientes de un cliente (por `providerName`),
+  /// cada uno tomado de la venta más reciente que lo tenga cargado. Sirve
+  /// para autocompletar el formulario al elegir un cliente ya conocido.
   ///
   /// Dos pasos:
   ///   1. Fast path: query indexada por igualdad exacta de `providerName`.
@@ -446,38 +450,48 @@ class SalesRepository {
   ///      que ventas históricas guardaran el nombre con otra variante
   ///      (mayúsculas/acentos/espacios). Recorremos las ventas recientes y
   ///      matcheamos con `normalizeForMatch` — mismo criterio con que el
-  ///      `MasterListField` deduplica. Acotado a `watchRecent` para no
-  ///      traer la colección entera.
-  Future<String?> latestDocumentNumberFor(String providerName) async {
+  ///      `MasterListField` deduplica. Acotado a 300 para no traer la
+  ///      colección entera.
+  Future<({String? document, String? phone})> latestClientInfoFor(
+    String providerName,
+  ) async {
     final trimmed = providerName.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) return (document: null, phone: null);
 
-    final exact = await _col
-        .where('providerName', isEqualTo: trimmed)
-        .get();
-    final fromExact = _latestDocIn(exact.docs.map(Sale.fromSnapshot));
-    if (fromExact != null) return fromExact;
+    final exact = await _col.where('providerName', isEqualTo: trimmed).get();
+    final fromExact = _latestInfoIn(exact.docs.map(Sale.fromSnapshot));
+    if (fromExact.document != null || fromExact.phone != null) {
+      return fromExact;
+    }
 
     final target = normalizeForMatch(trimmed);
     final recent = await _col
         .orderBy('createdAt', descending: true)
         .limit(300)
         .get();
-    return _latestDocIn(
+    return _latestInfoIn(
       recent.docs
           .map(Sale.fromSnapshot)
           .where((s) => normalizeForMatch(s.providerName) == target),
     );
   }
 
-  /// La cédula (no vacía) de la venta más reciente del iterable, o null.
-  static String? _latestDocIn(Iterable<Sale> sales) {
-    final withDoc = sales
-        .where((s) => s.documentNumber.trim().isNotEmpty)
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    if (withDoc.isEmpty) return null;
-    return withDoc.first.documentNumber.trim();
+  static ({String? document, String? phone}) _latestInfoIn(
+    Iterable<Sale> sales,
+  ) {
+    final sorted = sales.toList()..sort((a, b) => b.date.compareTo(a.date));
+    String? document;
+    String? phone;
+    for (final s in sorted) {
+      document ??= s.documentNumber.trim().isNotEmpty
+          ? s.documentNumber.trim()
+          : null;
+      phone ??= (s.clientPhone?.trim().isNotEmpty ?? false)
+          ? s.clientPhone!.trim()
+          : null;
+      if (document != null && phone != null) break;
+    }
+    return (document: document, phone: phone);
   }
 
   Stream<List<Sale>> watchRecent({int limit = 50}) {

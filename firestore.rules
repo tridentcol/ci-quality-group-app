@@ -368,6 +368,16 @@ service cloud.firestore {
     }
     // `cashClose ≥ 2` también lee los movimientos: el resumen del cierre
     // de caja incluye ingresos y salidas de material.
+    // Costo de compra de cada ingreso (de él sale la utilidad). Quien opera
+    // material puede crearlo al registrar el ingreso pero no leerlo; leer,
+    // editar y borrar es solo del admin.
+    match /material_costs/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if (isAdmin() || can('material', 2))
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.totalCost is number
+        && request.resource.data.totalCost >= 0;
+    }
     match /material_entries/{id} {
       allow read: if isAdmin() || can('material', 1) || can('cashClose', 2);
       allow create: if (isAdmin() || can('material', 2))

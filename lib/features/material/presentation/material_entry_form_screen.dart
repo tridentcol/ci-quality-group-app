@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +7,7 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../shared/widgets/master_list_field.dart';
 import '../../auth/data/auth_repository.dart';
+import '../data/material_costs_repository.dart';
 import '../data/material_entries_repository.dart';
 import '../domain/material_entry.dart';
 import 'widgets/photo_picker_field.dart';
@@ -52,6 +52,8 @@ class _MaterialEntryFormScreenState
   late final TextEditingController _originDescriptionCtrl;
   late final TextEditingController _vehicleRefCtrl;
   late final TextEditingController _notesCtrl;
+  final _costCtrl = TextEditingController();
+  bool _costLoaded = false;
 
   Uint8List? _materialPhoto;
   Uint8List? _originPhoto;
@@ -91,6 +93,7 @@ class _MaterialEntryFormScreenState
     _originDescriptionCtrl.dispose();
     _vehicleRefCtrl.dispose();
     _notesCtrl.dispose();
+    _costCtrl.dispose();
     super.dispose();
   }
 
@@ -107,6 +110,79 @@ class _MaterialEntryFormScreenState
       cancelText: 'Cancelar',
     );
     if (picked != null) setState(() => _date = picked);
+  }
+
+  /// El costo se pide solo en ingresos. Al crear lo ve quien opera material
+  /// (solo lo escribe); al editar únicamente el admin, que es quien puede
+  /// leerlo.
+  bool get _showCostField {
+    if (!_isIngreso) return false;
+    if (!_isEditing) return true;
+    return ref.read(currentProfileProvider).valueOrNull?.isAdmin ?? false;
+  }
+
+  Widget _buildCostField() {
+    if (_isEditing && !_costLoaded) {
+      final cost = ref.watch(materialCostProvider(widget.editingEntry!.id));
+      if (cost.hasValue) {
+        _costLoaded = true;
+        final value = cost.value?.totalCost;
+        if (value != null) _costCtrl.text = '$value';
+      }
+    }
+    return TextFormField(
+      controller: _costCtrl,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: const InputDecoration(
+        labelText: 'Valor total de la compra (opcional)',
+        helperText: 'Cuánto se pagó por este ingreso. Sirve para calcular '
+            'la utilidad; solo la gerencia lo ve.',
+        prefixText: r'$ ',
+      ),
+    );
+  }
+
+  num? get _costValue {
+    final raw = _costCtrl.text.trim();
+    if (raw.isEmpty) return null;
+    return num.tryParse(raw);
+  }
+
+  /// Costo de un ingreso nuevo: lo puede crear quien opera material. Se
+  /// escribe después del movimiento; si falla no se pierde el ingreso, el
+  /// admin puede cargarlo luego desde el ingreso.
+  Future<void> _saveCostForNew(String entryId, String uid, String name) async {
+    final cost = _costValue;
+    if (!_isIngreso || cost == null) return;
+    try {
+      await ref.read(materialCostsRepositoryProvider).setCost(
+            entryId: entryId,
+            totalCost: cost,
+            uid: uid,
+            name: name,
+          );
+    } catch (_) {
+      // El ingreso ya quedó guardado; ver docstring.
+    }
+  }
+
+  /// En edición solo el admin puede leer y cambiar el costo.
+  Future<void> _saveCostIfAdmin(String entryId) async {
+    final profile = ref.read(currentProfileProvider).valueOrNull;
+    if (profile == null || !profile.isAdmin || !_isIngreso) return;
+    final repo = ref.read(materialCostsRepositoryProvider);
+    final cost = _costValue;
+    if (cost == null) {
+      await repo.deleteCost(entryId);
+      return;
+    }
+    await repo.setCost(
+      entryId: entryId,
+      totalCost: cost,
+      uid: profile.uid,
+      name: profile.fullName,
+    );
   }
 
   Future<void> _submit() async {
@@ -140,6 +216,7 @@ class _MaterialEntryFormScreenState
           notes:
               _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         );
+        await _saveCostIfAdmin(widget.editingEntry!.id);
         if (mounted) context.pop();
         return;
       }
@@ -187,6 +264,7 @@ class _MaterialEntryFormScreenState
         createdBy: profile.uid,
         createdByName: profile.fullName,
       );
+      await _saveCostForNew(entryRef.id, profile.uid, profile.fullName);
 
       if (mounted) context.pop();
     } catch (e) {
@@ -291,6 +369,10 @@ class _MaterialEntryFormScreenState
                   ),
                 ],
               ),
+              if (_showCostField) ...[
+                const SizedBox(height: 16),
+                _buildCostField(),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _originDescriptionCtrl,

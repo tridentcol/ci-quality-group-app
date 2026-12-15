@@ -145,6 +145,8 @@ class _SaleDetailBody extends ConsumerWidget {
                   _Row(
                       label: 'Número de documento', value: sale.documentNumber,),
                   _Row(label: 'Cliente', value: sale.providerName),
+                  if (sale.clientPhone?.trim().isNotEmpty ?? false)
+                    _Row(label: 'Teléfono', value: sale.clientPhone!),
                   _Row(
                     label: 'Comisionista',
                     value: (sale.commissionAgent?.trim().isNotEmpty ?? false)

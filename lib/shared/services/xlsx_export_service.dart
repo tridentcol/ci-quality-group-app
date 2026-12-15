@@ -100,6 +100,8 @@ class XlsxExportService {
       'Quién recibe',
       'Registrada por',
       'Registrada el',
+      // Columna nueva al final: no corre las que ya existían.
+      'Teléfono cliente',
     ];
 
     // Anchos pensados para los datos típicos: consecutivos cortos,
@@ -124,6 +126,7 @@ class XlsxExportService {
       24, // Quién recibe
       22, // Registrada por
       22, // Registrada el
+      16, // Teléfono cliente
     ];
 
     sheet.appendRow(headers.map<CellValue>((h) => TextCellValue(h)).toList());
@@ -174,6 +177,7 @@ class XlsxExportService {
           TextCellValue(isFirst ? payInfo.payer : ''),
           TextCellValue(isFirst ? s.createdByName : ''),
           TextCellValue(isFirst ? dateTimeFmt.format(s.createdAt) : ''),
+          TextCellValue(isFirst ? (s.clientPhone ?? '') : ''),
         ]);
       }
     }

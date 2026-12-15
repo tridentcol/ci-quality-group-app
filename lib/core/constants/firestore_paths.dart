@@ -55,6 +55,9 @@ class FirestorePaths {
   static const materialEntries = 'material_entries';
   static const materialEntriesCounter = 'material_entries_consecutive';
 
+  // Costo de compra por ingreso de material (solo lo lee el admin).
+  static const materialCosts = 'material_costs';
+
   // Gastos de bodega (con soporte fotográfico opcional).
   static const expenses = 'expenses';
   static const materialExitsCounter = 'material_exits_consecutive';

@@ -171,6 +171,7 @@ class Sale {
     this.lossReason,
     this.createdWithDelegationPayment = false,
     this.photoUrls = const [],
+    this.clientPhone,
   });
 
   final String id;
@@ -331,6 +332,10 @@ class Sale {
 
   static const maxPhotos = 5;
 
+  /// Teléfono de contacto del cliente. Opcional; se autocompleta con el de
+  /// su venta más reciente (igual que la cédula) para no volver a pedirlo.
+  final String? clientPhone;
+
   // -------- Helpers --------
 
   /// Monto efectivo "real" — usa `cashAmount` si existe, si no infiere
@@ -456,6 +461,7 @@ class Sale {
         'lossReason': lossReason,
         'createdWithDelegationPayment': createdWithDelegationPayment,
         'photoUrls': photoUrls,
+        'clientPhone': clientPhone,
       };
 
   factory Sale.fromSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
@@ -573,6 +579,7 @@ class Sale {
       createdWithDelegationPayment:
           (data['createdWithDelegationPayment'] as bool?) ?? false,
       photoUrls: (data['photoUrls'] as List?)?.cast<String>() ?? const [],
+      clientPhone: data['clientPhone'] as String?,
     );
   }
 }

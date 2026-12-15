@@ -212,6 +212,11 @@ class MaterialEntriesRepository {
       // Ver comentario arriba.
     }
     await _col.doc(id).delete();
+    // Solo admin borra ingresos y es quien puede borrar su costo; para una
+    // salida no existe el doc y el delete es un no-op.
+    try {
+      await _firestore.collection(FirestorePaths.materialCosts).doc(id).delete();
+    } catch (_) {}
   }
 
   Stream<List<MaterialEntry>> watchByDateRange(DateTime start, DateTime end) {

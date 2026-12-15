@@ -45,6 +45,7 @@ class SaleFormScreen extends ConsumerStatefulWidget {
 class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _docNumberCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
 
   DateTime _date = AppClock.now();
   String _documentType = 'Cédula';
@@ -65,6 +66,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   /// deja de coincidir con `_autofilledDoc` y no lo pisamos al cambiar de
   /// cliente. `_docLookupToken` cancela lookups viejos que resuelvan tarde.
   String? _autofilledDoc;
+  String? _autofilledPhone;
   String? _lastProviderLookup;
   Timer? _docLookupDebounce;
   int _docLookupToken = 0;
@@ -97,6 +99,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       _date = s.date;
       _documentType = s.documentType;
       _docNumberCtrl.text = s.documentNumber;
+      _phoneCtrl.text = s.clientPhone ?? '';
       _provider = s.providerName;
       _commissionAgent = s.commissionAgent;
       _items = s.items.map(_ItemFormState.fromSaleItem).toList();
@@ -110,6 +113,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   void dispose() {
     _docLookupDebounce?.cancel();
     _docNumberCtrl.dispose();
+    _phoneCtrl.dispose();
     for (final i in _items) {
       i.dispose();
     }
@@ -130,45 +134,66 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     _docLookupDebounce?.cancel();
     if (name.isEmpty) return;
     _docLookupDebounce = Timer(const Duration(milliseconds: 400), () {
-      _lookupDocumentFor(name);
+      _lookupClientInfoFor(name);
     });
   }
 
-  Future<void> _lookupDocumentFor(String provider) async {
+  Future<void> _lookupClientInfoFor(String provider) async {
     final token = ++_docLookupToken;
-    final current = _docNumberCtrl.text.trim();
-    // Sticky: si el usuario ya escribió algo propio (no autocompletado),
-    // respetamos su valor y no consultamos.
-    if (current.isNotEmpty && current != _autofilledDoc) return;
+    // Sticky: si el usuario ya escribió algo propio (no autocompletado) en
+    // ambos campos, respetamos sus valores y no consultamos.
+    final docOwned = _ownsAutofill(_docNumberCtrl, _autofilledDoc);
+    final phoneOwned = _ownsAutofill(_phoneCtrl, _autofilledPhone);
+    if (!docOwned && !phoneOwned) return;
     // El autocompletado es best-effort: si la consulta falla (sin conexión
     // en web, que no tiene persistencia, o permisos) no rompemos el
-    // formulario — el usuario escribe la cédula a mano como siempre.
-    String? doc;
+    // formulario — el usuario escribe los datos a mano como siempre.
+    ({String? document, String? phone}) info;
     try {
-      doc = await ref
+      info = await ref
           .read(salesRepositoryProvider)
-          .latestDocumentNumberFor(provider);
+          .latestClientInfoFor(provider);
     } catch (_) {
       return;
     }
     // Descartamos si otro lookup más nuevo arrancó o si el widget se
     // desmontó mientras resolvía.
     if (!mounted || token != _docLookupToken) return;
-    final now = _docNumberCtrl.text.trim();
-    // Reconfirmamos tras el await que seguimos "dueños" del campo: si el
-    // usuario escribió algo propio mientras la consulta viajaba, respetarlo.
-    if (now.isNotEmpty && now != _autofilledDoc) return;
-    if (doc != null) {
-      _docNumberCtrl.text = doc;
-      _autofilledDoc = doc;
-    } else if (now.isNotEmpty && now == _autofilledDoc) {
-      // El nuevo cliente no tiene cédula previa y el campo solo tenía la
-      // que autocompletamos de otro cliente: la limpiamos para no arrastrar
-      // una cédula equivocada. Si el usuario la había tecleado, ya salimos
-      // arriba y no llegamos acá.
-      _docNumberCtrl.clear();
-      _autofilledDoc = null;
+    // Reconfirmamos tras el await que seguimos "dueños" de cada campo: si
+    // el usuario escribió algo propio mientras la consulta viajaba,
+    // respetarlo.
+    if (_ownsAutofill(_docNumberCtrl, _autofilledDoc)) {
+      _autofilledDoc = _applyAutofill(_docNumberCtrl, _autofilledDoc, info.document);
     }
+    if (_ownsAutofill(_phoneCtrl, _autofilledPhone)) {
+      _autofilledPhone = _applyAutofill(_phoneCtrl, _autofilledPhone, info.phone);
+    }
+  }
+
+  /// `true` si el campo está vacío o su contenido es un valor que
+  /// autocompletamos antes (no lo tecleó el usuario).
+  bool _ownsAutofill(TextEditingController ctrl, String? autofilled) {
+    final text = ctrl.text.trim();
+    return text.isEmpty || text == autofilled;
+  }
+
+  /// Rellena el campo con [value] y devuelve el nuevo "último valor
+  /// autocompletado". Si el cliente no tiene dato previo y el campo solo
+  /// tenía lo autocompletado de otro cliente, lo limpia para no arrastrar
+  /// un dato equivocado.
+  String? _applyAutofill(
+    TextEditingController ctrl,
+    String? autofilled,
+    String? value,
+  ) {
+    if (value != null) {
+      ctrl.text = value;
+      return value;
+    }
+    if (ctrl.text.trim().isNotEmpty && ctrl.text.trim() == autofilled) {
+      ctrl.clear();
+    }
+    return null;
   }
 
   void _setError(String msg) {
@@ -314,6 +339,10 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             date: _date,
             documentType: _documentType,
             documentNumber: _docNumberCtrl.text.trim(),
+            clientPhone: _phoneCtrl.text.trim().isEmpty
+                ? null
+                : _phoneCtrl.text.trim(),
+            clearClientPhone: _phoneCtrl.text.trim().isEmpty,
             providerName: _provider!,
             items: saleItems,
             commissionAgent: commissionAgentValue,
@@ -347,6 +376,9 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             date: _date,
             documentType: _documentType,
             documentNumber: _docNumberCtrl.text.trim(),
+            clientPhone: _phoneCtrl.text.trim().isEmpty
+                ? null
+                : _phoneCtrl.text.trim(),
             providerName: _provider!,
             items: saleItems,
             paymentMethod: paymentMethodValue,
@@ -481,6 +513,18 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                 onChanged: _onProviderChanged,
                 helperText:
                     'Si no existe, escríbelo y queda como sugerencia.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]')),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Teléfono de contacto (opcional)',
+                  prefixIcon: Icon(Icons.phone_outlined),
+                ),
               ),
               const SizedBox(height: 12),
               _CommissionAgentField(

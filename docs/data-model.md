@@ -105,6 +105,7 @@ Reglas:
 | `markedAsLossBy` / `markedAsLossByName` / `markedAsLossAt` | String?/String?/Timestamp? | Trazabilidad de "marcar saldo como pérdida". |
 | `lossReason`           | String?    | Razón obligatoria al marcar pérdida.             |
 | `photoUrls`            | List<String> | Registro fotográfico: hasta 5 URLs de descarga de Storage (`sales/{id}/<timestamp>_<n>.jpg`). Opcional; las ventas anteriores no tienen el campo y leen como lista vacía. Se suben antes de crear el doc (el id se reserva con `SalesRepository.newSaleRef()`); se editan solo dentro de la ventana de 24 h; al borrar la venta se limpia `sales/{id}/`. |
+| `clientPhone`          | String?    | Teléfono de contacto del cliente. Opcional. Se autocompleta en el formulario con el de la venta más reciente del mismo cliente (`SalesRepository.latestClientInfoFor`, junto con la cédula) y es "sticky": no pisa lo que el usuario escribió a mano. |
 
 **Backwards-compat**: ventas viejas no tienen `cashAmount`/`transferAmount`/`transferDestination`.
 El modelo `Sale` los expone como `cashPortion` / `transferPortion` con
@@ -329,6 +330,23 @@ Reglas:
   por rol sigue viviendo en `firestore.rules` (`material_entries` solo
   admin/hours) — el `entryId` en el path de Storage es un id de
   Firestore autogenerado (~20 caracteres al azar), no adivinable.
+
+### `material_costs/{entryId}`
+
+Costo de compra de un **ingreso** de material (mismo id que su
+`material_entries`). Va aparte del movimiento porque de él sale la
+utilidad y solo debe verlo el admin.
+
+| Campo | Tipo | Notas |
+|-------|------|-------|
+| `totalCost` | num | Valor total pagado por el ingreso (COP), ≥ 0. |
+| `createdBy` / `createdByName` / `createdAt` | | Quién lo cargó. |
+| `updatedAt` | Timestamp? | Última edición (solo admin). |
+
+Reglas: lee, edita y borra solo `admin`; **crea** `admin` o quien opera
+material (`can('material', 2)`), con `createdBy == auth.uid`, para que
+quien registra el ingreso pueda anotar el costo sin poder leerlo después.
+`MaterialEntriesRepository.deleteEntry` borra también el costo.
 
 ### `expenses/{id}`
 
