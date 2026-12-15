@@ -50,8 +50,9 @@ class CashierRepository {
     });
   }
 
-  /// `en_proceso` → `procesada`. NO requiere pago. Sales podrá entregar
-  /// material desde el momento que cajero confirme acá.
+  /// `generada` o `en_proceso` → `procesada`. NO requiere pago. Ya no hace
+  /// falta "tomar" la solicitud antes: el cajero procesa directamente. Sales
+  /// podrá entregar material desde el momento que cajero confirme acá.
   Future<void> processRequest({
     required String saleId,
     required AppUser actor,
@@ -62,9 +63,10 @@ class CashierRepository {
       _ensureExists(snap, saleId);
       final data = snap.data()!;
       final state = SaleState.fromId(data['state'] as String?);
-      if (state != SaleState.enProceso) {
+      if (state != SaleState.generada && state != SaleState.enProceso) {
         throw StateError(
-          'Esta solicitud no está en proceso (estado actual: ${state.id}).',
+          'Esta solicitud ya fue procesada o cancelada '
+          '(estado actual: ${state.id}).',
         );
       }
       final now = _now();
@@ -102,9 +104,9 @@ class CashierRepository {
       _ensureExists(snap, saleId);
       final data = snap.data()!;
       final state = SaleState.fromId(data['state'] as String?);
-      if (state != SaleState.enProceso) {
+      if (state != SaleState.generada && state != SaleState.enProceso) {
         throw StateError(
-          'Solo se puede devolver una solicitud en proceso '
+          'Solo se puede devolver una solicitud pendiente '
           '(estado actual: ${state.id}).',
         );
       }
@@ -249,12 +251,35 @@ class CashierRepository {
         notes: notes,
       );
       txn.set(paymentRef, payment.toMap());
+      // Registrar un abono sobre una solicitud todavía abierta la procesa:
+      // cobrar ES confirmarla, así el cajero no necesita pasos aparte de
+      // "iniciar" y "procesar".
+      final autoProcess =
+          state == SaleState.generada || state == SaleState.enProceso;
       txn.update(saleRef, {
         'paidAmount': newPaid,
         'outstandingBalance': newOutstanding,
         'financialStatus': newStatus.id,
         'updatedAt': _now(),
+        if (autoProcess) ...{
+          'state': SaleState.procesada.id,
+          'processedBy': actor.uid,
+          'processedByName': actor.fullName,
+          'processedAt': now,
+        },
       });
+      if (autoProcess) {
+        _notifications.emitInTxn(
+          txn,
+          type: NotificationType.saleProcessed,
+          title: 'Solicitud procesada',
+          body: _saleHeadline(data),
+          saleId: saleId,
+          actorUid: actor.uid,
+          actorName: actor.fullName,
+          targetUids: [data['createdBy'] as String],
+        );
+      }
       return payment;
     });
   }

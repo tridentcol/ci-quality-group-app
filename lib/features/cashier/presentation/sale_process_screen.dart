@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/dates.dart';
@@ -15,6 +14,7 @@ import '../../sales/data/sales_repository.dart';
 import '../../sales/domain/payment.dart';
 import '../../sales/domain/sale.dart';
 import '../data/cashier_repository.dart';
+import 'sale_payments_screen.dart';
 
 /// Detalle de una venta visto desde caja. Permite mover el workflow:
 /// tomar (soft-lock), procesar, devolver a sales, cancelar. El registro
@@ -29,7 +29,7 @@ class SaleProcessScreen extends ConsumerWidget {
     final saleAsync = ref.watch(saleByIdProvider(saleId));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Solicitud de venta'),
+        title: const Text('Cobro de venta'),
         actions: const [ThemeModeIconButton()],
       ),
       body: saleAsync.when(
@@ -72,12 +72,19 @@ class _Body extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _StatusCard(sale: sale),
         ),
+        // Acciones primero: lo que el cajero casi siempre viene a hacer
+        // (cobrar o procesar) queda a la vista sin desplazarse.
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _ActionsBar(sale: sale),
+        ),
         // Si vino algún pago de delegación (típicamente 1 por venta),
-        // mostramos su detalle ANTES del detalle de items para que el
-        // cajero vea de un vistazo qué tiene que verificar / qué quedó
-        // recibido. El título y color cambian según el momento del
-        // workflow: amarillo "a verificar" mientras está abierta, gris
-        // "recibido" cuando ya quedó cerrada.
+        // mostramos su detalle ANTES del resto para que el cajero vea de un
+        // vistazo qué tiene que verificar / qué quedó recibido. El título y
+        // color cambian según el momento del workflow: amarillo "a
+        // verificar" mientras está abierta, gris "recibido" cuando ya quedó
+        // cerrada.
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -86,12 +93,12 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _DetailsCard(sale: sale),
+          child: SalePaymentsPanel(sale: sale),
         ),
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _ActionsBar(sale: sale),
+          child: _DetailsCard(sale: sale),
         ),
       ],
     );
@@ -116,35 +123,6 @@ class _StatusCard extends StatelessWidget {
                 _BigPill(
                   label: _stateLabel(sale.state),
                   color: _stateColor(sale.state, theme),
-                ),
-                const SizedBox(width: 8),
-                _BigPill(
-                  label: _finLabel(sale.financialStatus),
-                  color: _finColor(sale.financialStatus, theme),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _MetricBlock(
-                    label: 'Total',
-                    value: formatCop(sale.totalValue),
-                  ),
-                ),
-                Expanded(
-                  child: _MetricBlock(
-                    label: 'Pagado',
-                    value: formatCop(sale.paidAmount),
-                  ),
-                ),
-                Expanded(
-                  child: _MetricBlock(
-                    label: 'Saldo',
-                    value: formatCop(sale.outstandingBalance),
-                    emphasized: sale.outstandingBalance > 0,
-                  ),
                 ),
               ],
             ),
@@ -227,6 +205,15 @@ class _DetailsCard extends ConsumerWidget {
               label: 'Documento',
               value: '${sale.documentType} · ${sale.documentNumber}',
             ),
+            if (sale.clientPhone?.trim().isNotEmpty ?? false)
+              _Row(label: 'Teléfono', value: sale.clientPhone!),
+            if (sale.delivery != null)
+              _Row(
+                label: 'Entrega',
+                value: sale.isDelivered && sale.deliveredAt != null
+                    ? 'Entregada · ${formatDateTime(sale.deliveredAt!)}'
+                    : sale.delivery!.label,
+              ),
             const Divider(height: 24),
             _ItemsList(items: sale.items),
             if (fallbackPayer.isNotEmpty) ...[
@@ -293,106 +280,91 @@ class _ActionsBarState extends ConsumerState<_ActionsBar> {
     // está verificando que el dinero reportado entró. Los labels y el
     // banner reflejan ese rol.
     final verification = sale.isDelegationPrepaid;
-    final takeLabel = verification ? 'Verificar pago' : 'Iniciar proceso';
-    final processLabel = verification ? 'Confirmar recibido' : 'Procesar';
+    final processLabel =
+        verification ? 'Confirmar recibido' : 'Procesar sin cobrar';
     final returnLabel = verification ? 'Reportar discrepancia' : 'Devolver';
+    final isOpen =
+        sale.state == SaleState.generada || sale.state == SaleState.enProceso;
+    final canPay = canOperate &&
+        sale.state != SaleState.cancelada &&
+        (isOpen || sale.outstandingBalance > 0);
     final actions = <Widget>[];
-    if (verification &&
-        (sale.state == SaleState.generada ||
-            sale.state == SaleState.enProceso)) {
+    if (verification && isOpen) {
       actions
         ..add(const _VerificationBanner())
         ..add(const SizedBox(height: 12));
     }
-    switch (sale.state) {
-      case SaleState.generada:
+    // Un solo paso para cobrar: abre el registro de pago y, al guardarlo,
+    // la venta queda procesada. En una verificación de delegación el pago ya
+    // está: lo principal es confirmar que llegó.
+    if (canPay && !(verification && isOpen)) {
+      actions.add(
+        FilledButton.icon(
+          onPressed: _busy
+              ? null
+              : () => showRegisterPaymentSheet(context, ref, sale, profile),
+          icon: const Icon(Icons.payments_outlined),
+          label: Text(isOpen ? 'Cobrar' : 'Registrar abono'),
+        ),
+      );
+    }
+    if (canOperate && isOpen) {
+      if (verification) {
+        actions.add(
+          FilledButton.icon(
+            onPressed: _busy
+                ? null
+                : () => _guard(() => _process(context, ref, profile)),
+            icon: const Icon(Icons.check_circle_outline),
+            label: Text(processLabel),
+          ),
+        );
+      } else {
         actions
-          ..add(
-            FilledButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _guard(() => _takeRequest(context, ref, profile)),
-              icon: const Icon(Icons.play_arrow_outlined),
-              label: Text(takeLabel),
-            ),
-          )
           ..add(const SizedBox(height: 10))
           ..add(
             OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _guard(() => _cancel(context, ref, profile)),
-              icon: const Icon(Icons.close),
-              label: const Text('Cancelar'),
-            ),
-          );
-      case SaleState.enProceso:
-        actions
-          ..add(
-            FilledButton.icon(
               onPressed: _busy
                   ? null
                   : () => _guard(() => _process(context, ref, profile)),
               icon: const Icon(Icons.check_circle_outline),
               label: Text(processLabel),
             ),
-          )
-          ..add(const SizedBox(height: 10))
-          ..add(
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _guard(() => _returnToSales(context, ref, profile)),
-              icon: const Icon(Icons.undo_outlined),
-              label: Text(returnLabel),
-            ),
-          )
-          ..add(const SizedBox(height: 10))
-          ..add(
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => _guard(() => _cancel(context, ref, profile)),
-              icon: const Icon(Icons.close),
-              label: const Text('Cancelar'),
-            ),
           );
-      case SaleState.procesada:
-      case SaleState.cancelada:
-        actions.add(
-          FilledButton.tonalIcon(
-            onPressed: () => _openPayments(context),
-            icon: const Icon(Icons.payments_outlined),
-            label: const Text('Ver pagos'),
+      }
+      actions
+        ..add(const SizedBox(height: 10))
+        ..add(
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _guard(() => _returnToSales(context, ref, profile)),
+                  icon: const Icon(Icons.undo_outlined),
+                  label: Text(returnLabel),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _guard(() => _cancel(context, ref, profile)),
+                  icon: const Icon(Icons.close),
+                  label: const Text('Cancelar'),
+                ),
+              ),
+            ],
           ),
         );
     }
+    if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: actions,
     );
-  }
-
-  Future<void> _takeRequest(
-    BuildContext context,
-    WidgetRef ref,
-    AppUser actor,
-  ) async {
-    try {
-      await ref
-          .read(cashierRepositoryProvider)
-          .takeRequest(saleId: sale.id, actor: actor);
-      if (context.mounted) {
-        final msg = sale.isDelegationPrepaid
-            ? '${sale.consecutive} en verificación.'
-            : '${sale.consecutive} en proceso.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg)),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) _showError(context, e);
-    }
   }
 
   Future<void> _process(
@@ -480,10 +452,6 @@ class _ActionsBarState extends ConsumerState<_ActionsBar> {
     } catch (e) {
       if (context.mounted) _showError(context, e);
     }
-  }
-
-  void _openPayments(BuildContext context) {
-    context.push('/cashier/${sale.id}/payments');
   }
 
   void _showError(BuildContext context, Object error) {
@@ -671,41 +639,6 @@ class _Line extends StatelessWidget {
   }
 }
 
-class _MetricBlock extends StatelessWidget {
-  const _MetricBlock({
-    required this.label,
-    required this.value,
-    this.emphasized = false,
-  });
-  final String label;
-  final String value;
-  final bool emphasized;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
-            color: emphasized ? theme.colorScheme.error : null,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _BigPill extends StatelessWidget {
   const _BigPill({required this.label, required this.color});
   final String label;
@@ -747,34 +680,7 @@ Color _stateColor(SaleState s, ThemeData theme) => switch (s) {
         theme.colorScheme.onSurface.withValues(alpha: 0.55),
     };
 
-String _finLabel(SaleFinancialStatus s) => switch (s) {
-      SaleFinancialStatus.pending => 'Pago pendiente',
-      SaleFinancialStatus.partiallyPaid => 'Pago parcial',
-      SaleFinancialStatus.paid => 'Pagada',
-      SaleFinancialStatus.lost => 'Pérdida',
-    };
 
-Color _finColor(SaleFinancialStatus s, ThemeData theme) => switch (s) {
-      SaleFinancialStatus.pending =>
-        theme.colorScheme.onSurface.withValues(alpha: 0.55),
-      SaleFinancialStatus.partiallyPaid => const Color(0xFFE6A100),
-      SaleFinancialStatus.paid => const Color(0xFF2E7D32),
-      SaleFinancialStatus.lost => theme.colorScheme.error,
-    };
-
-/// Card que muestra el detalle del pago registrado por sales bajo
-/// delegación. Renderiza solo cuando la venta tiene al menos un payment
-/// con `createdViaDelegation: true`. Cambia de presentación según el
-/// momento del workflow:
-///
-///   - `generada` / `enProceso` → "Pago a verificar" en naranja, con
-///     copia que enfatiza la acción pendiente (confirmar efectivo o
-///     transferencia).
-///   - `procesada` / `cancelada` → "Pago recibido (delegación)" en gris,
-///     preservando la trazabilidad después de cerrar la venta.
-///
-/// Si no hay payment de delegación, devuelve `SizedBox.shrink()` (sin
-/// padding) — así el padre no tiene que ramificar.
 class _DelegationPaymentDetail extends ConsumerWidget {
   const _DelegationPaymentDetail({required this.sale});
 

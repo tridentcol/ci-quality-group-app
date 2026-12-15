@@ -16,9 +16,9 @@ import '../../sales/domain/payment.dart';
 import '../../sales/domain/sale.dart';
 import '../data/cashier_repository.dart';
 
-/// Pantalla de pagos de una venta. Header con totales + plazo +
-/// financialStatus, timeline cronológico de abonos, FAB para registrar
-/// uno nuevo, y acción de "Marcar saldo como pérdida".
+/// Pantalla de pagos de una venta (ruta histórica `/cashier/:id/payments`).
+/// El flujo normal ya vive en una sola pantalla —`SaleProcessScreen`— que
+/// incluye este mismo panel; esta ruta se conserva para enlaces viejos.
 class SalePaymentsScreen extends ConsumerWidget {
   const SalePaymentsScreen({super.key, required this.saleId});
 
@@ -42,15 +42,25 @@ class SalePaymentsScreen extends ConsumerWidget {
           if (sale == null) {
             return const Center(child: Text('Esta venta ya no existe.'));
           }
-          return _Body(sale: sale);
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              _ConsecutiveBadge(consecutive: sale.consecutive),
+              const SizedBox(height: 12),
+              SalePaymentsPanel(sale: sale),
+            ],
+          );
         },
       ),
     );
   }
 }
 
-class _Body extends ConsumerWidget {
-  const _Body({required this.sale});
+/// Panel de cobro de una venta: totales, plazo, historial de abonos y la
+/// acción de marcar pérdida. Lo usa la pantalla única de caja; el botón de
+/// registrar abono lo pone quien lo incluye con [showRegisterPaymentSheet].
+class SalePaymentsPanel extends ConsumerWidget {
+  const SalePaymentsPanel({super.key, required this.sale});
   final Sale sale;
 
   @override
@@ -58,65 +68,52 @@ class _Body extends ConsumerWidget {
     final paymentsAsync = ref.watch(paymentsBySaleProvider(sale.id));
     final profile = ref.watch(currentProfileProvider).valueOrNull;
     final isAdmin = profile?.isAdmin ?? false;
-    final canRegister = sale.state != SaleState.cancelada;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: canRegister && profile != null
-          ? FloatingActionButton.extended(
-              onPressed: () => _openRegisterPaymentSheet(context, ref, sale, profile),
-              icon: const Icon(Icons.add),
-              label: const Text('Registrar abono'),
-            )
-          : null,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        children: [
-          _ConsecutiveBadge(consecutive: sale.consecutive),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HeaderCard(sale: sale, profile: profile),
+        const SizedBox(height: 16),
+        if (sale.financialStatus == SaleFinancialStatus.lost &&
+            sale.outstandingBalance != 0) ...[
+          const _LossWarning(),
           const SizedBox(height: 12),
-          _HeaderCard(sale: sale, profile: profile),
-          const SizedBox(height: 16),
-          if (sale.financialStatus == SaleFinancialStatus.lost &&
-              sale.outstandingBalance != 0) ...[
-            const _LossWarning(),
-            const SizedBox(height: 12),
-          ],
-          Text(
-            'Historial de abonos',
-            style: Theme.of(context).textTheme.titleMedium,
+        ],
+        Text(
+          'Historial de abonos',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        paymentsAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
           ),
-          const SizedBox(height: 8),
-          paymentsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (e, _) => AppErrorView(error: e),
-            data: (payments) => _PaymentsTimeline(
-              sale: sale,
-              payments: payments,
-              isAdmin: isAdmin,
-              profile: profile,
-            ),
+          error: (e, _) => AppErrorView(error: e),
+          data: (payments) => _PaymentsTimeline(
+            sale: sale,
+            payments: payments,
+            isAdmin: isAdmin,
+            profile: profile,
           ),
-          if (sale.outstandingBalance > 0 && profile != null) ...[
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: () => _confirmMarkAsLoss(context, ref, sale, profile),
-              icon: const Icon(Icons.report_gmailerrorred_outlined),
-              label: const Text('Marcar pérdida'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-                side: BorderSide(
-                  color: Theme.of(context).colorScheme.error.withValues(
-                        alpha: 0.6,
-                      ),
-                ),
+        ),
+        if (sale.outstandingBalance > 0 && profile != null) ...[
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            onPressed: () => _confirmMarkAsLoss(context, ref, sale, profile),
+            icon: const Icon(Icons.report_gmailerrorred_outlined),
+            label: const Text('Marcar pérdida'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.error.withValues(
+                      alpha: 0.6,
+                    ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -610,7 +607,7 @@ class _FinancialPill extends StatelessWidget {
 // Modal: registrar abono
 // -------------------------------------------------------------------
 
-Future<void> _openRegisterPaymentSheet(
+Future<void> showRegisterPaymentSheet(
   BuildContext context,
   WidgetRef ref,
   Sale sale,
