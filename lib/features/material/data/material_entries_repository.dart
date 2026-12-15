@@ -319,6 +319,18 @@ final materialEntriesRepositoryProvider =
 
 class MaterialDateRange {
   const MaterialDateRange({required this.start, required this.end});
+
+  /// Toda la historia, hasta pasado mañana. El extremo final se redondea al
+  /// día: como el rango es la clave de un `Provider.family`, un `DateTime.now()`
+  /// crudo cambiaría en cada evaluación y la consulta nunca se asentaría.
+  factory MaterialDateRange.allTime() {
+    final n = DateTime.now();
+    return MaterialDateRange(
+      start: DateTime(2020),
+      end: DateTime(n.year, n.month, n.day).add(const Duration(days: 2)),
+    );
+  }
+
   final DateTime start;
   final DateTime end;
 

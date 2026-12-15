@@ -794,6 +794,20 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
             ),
             onChanged: (_) => setState(() {}),
           ),
+          if (outstanding > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() {
+                  _amountCtrl.text = '$outstanding';
+                  _amountCtrl.selection = TextSelection.collapsed(
+                    offset: _amountCtrl.text.length,
+                  );
+                }),
+                icon: const Icon(Icons.done_all_outlined, size: 18),
+                label: Text('Cobrar saldo completo (${formatCop(outstanding)})'),
+              ),
+            ),
           if (overpay) ...[
             const SizedBox(height: 8),
             _OverpayBanner(extra: amount - outstanding),

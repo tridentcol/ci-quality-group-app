@@ -138,6 +138,7 @@ class _MaterialEntryFormScreenState
         labelText: 'Valor total de la compra (opcional)',
         helperText: 'Cuánto se pagó por este ingreso. Sirve para calcular '
             'la utilidad; solo la gerencia lo ve.',
+        helperMaxLines: 3,
         prefixText: r'$ ',
       ),
     );

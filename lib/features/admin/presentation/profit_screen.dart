@@ -142,16 +142,20 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<_View>(
-              showSelectedIcon: false,
-              segments: [
+          child: Semantics(
+            container: true,
+            label: 'Ver utilidad por',
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
                 for (final v in _View.values)
-                  ButtonSegment(value: v, label: Text(v.label)),
+                  ChoiceChip(
+                    label: Text(v.label),
+                    selected: _view == v,
+                    onSelected: (_) => setState(() => _view = v),
+                  ),
               ],
-              selected: {_view},
-              onSelectionChanged: (s) => setState(() => _view = s.first),
             ),
           ),
         ),

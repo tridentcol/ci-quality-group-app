@@ -33,6 +33,7 @@ celulares acepten la actualización sobre la versión anterior.
   la venta se cobra (o se procesa sin cobrar) y el primer abono la procesa
   automáticamente; el historial de abonos, el plazo y la pérdida están en la
   misma pantalla.
+  Nuevo botón "Cobrar saldo completo" para no teclear el monto.
 - **Búsqueda y filtros en las listas** de ventas, gastos y material: se
   escribe lo que se busca y se afina con filtros (estado, entrega, cobro,
   cliente, material, fechas, valor, orden…), con chips de lo aplicado y un

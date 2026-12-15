@@ -133,7 +133,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
             }),
           ),
           SearchFilterHeader(
-            hint: 'Buscar descripción, categoría, quién pagó…',
+            hint: 'Buscar en gastos…',
             query: _filters.query,
             onQueryChanged: (q) =>
                 setState(() => _filters = _filters.copyWith(query: q)),

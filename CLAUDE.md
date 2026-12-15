@@ -73,6 +73,11 @@ Firestore + reglas de seguridad.
 10. **No agregues tests si no te los pidieron explícitamente**, salvo
     para motores puros (cálculo de festivos, hours calculator). El resto
     se valida manualmente.
+11. **Listas: una pantalla, un buscador, filtros y accesibilidad.** Toda
+    lista usa `SearchFilterHeader` (búsqueda libre + filtros + chips activos +
+    resumen), lo más reciente va arriba y no se crean pantallas aparte para
+    consultar historiales. Ver `docs/conventions.md` → "Listas, búsqueda y
+    accesibilidad".
 
 ---
 

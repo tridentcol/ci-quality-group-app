@@ -488,7 +488,13 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
               initialDelivered: sale.isDelivered,
               initialAt: sale.deliveredAt,
               initialUrls: sale.deliveryPhotoUrls,
-              onChanged: (d) => _draft = d,
+              onChanged: (d) {
+                _draft = d;
+                // El aviso de "falta la foto" ya no aplica en cuanto hay una.
+                if (_error != null && d.error == null && mounted) {
+                  setState(() => _error = null);
+                }
+              },
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),

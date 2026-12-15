@@ -399,9 +399,12 @@ service cloud.firestore {
     match /material_entries/{id} {
       // Ventas y caja leen únicamente las salidas que generó una venta (la
       // sincronización necesita releerlas); el resto del material no.
+      // `resource == null`: la sincronización de una venta relee sus salidas
+      // dentro de la transacción, y una que ya no exista no debe romperla
+      // con un error de evaluación (leer algo inexistente no revela nada).
       allow read: if isAdmin() || can('material', 1) || can('cashClose', 2)
         || ((can('sales', 1) || can('cashier', 1))
-            && resource.data.get('saleId', null) != null);
+            && (resource == null || resource.data.get('saleId', null) != null));
       allow create: if (isAdmin() || can('material', 2)
             || (isSaleLinkedWriter()
                 && request.resource.data.get('saleId', null) != null

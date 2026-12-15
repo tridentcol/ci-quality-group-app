@@ -27,45 +27,10 @@ class _MaterialCostsScreenState extends ConsumerState<MaterialCostsScreen> {
   bool _onlyMissing = true;
 
   Future<void> _edit(MaterialEntry entry, num? current) async {
-    final ctrl = TextEditingController(text: current == null ? '' : '$current');
     final value = await showDialog<num?>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Costo de ${entry.consecutive}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${entry.displayLabel} · ${formatQuantity(entry.quantity)} '
-              '${entry.unit.toLowerCase()} de ${entry.counterpartyName}',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Valor total pagado',
-                prefixText: r'$ ',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, num.tryParse(ctrl.text.trim())),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
+      builder: (_) => _CostDialog(entry: entry, current: current),
     );
-    ctrl.dispose();
     if (value == null || !mounted) return;
     final profile = ref.read(currentProfileProvider).valueOrNull;
     if (profile == null) return;
@@ -88,12 +53,7 @@ class _MaterialCostsScreenState extends ConsumerState<MaterialCostsScreen> {
   @override
   Widget build(BuildContext context) {
     final entriesAsync = ref.watch(
-      materialEntriesByRangeProvider(
-        MaterialDateRange(
-          start: DateTime(2020),
-          end: DateTime.now().add(const Duration(days: 1)),
-        ),
-      ),
+      materialEntriesByRangeProvider(MaterialDateRange.allTime()),
     );
     final costsAsync = ref.watch(materialCostsByEntryProvider);
 
@@ -177,6 +137,70 @@ class _MaterialCostsScreenState extends ConsumerState<MaterialCostsScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Diálogo para cargar el costo de un ingreso. Es un widget con estado propio
+/// para que el controlador del campo viva mientras el diálogo se anima al
+/// cerrarse (liberarlo desde fuera rompe el árbol de widgets).
+class _CostDialog extends StatefulWidget {
+  const _CostDialog({required this.entry, required this.current});
+
+  final MaterialEntry entry;
+  final num? current;
+
+  @override
+  State<_CostDialog> createState() => _CostDialogState();
+}
+
+class _CostDialogState extends State<_CostDialog> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.current == null ? '' : '${widget.current}',
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    return AlertDialog(
+      title: Text('Costo de ${entry.consecutive}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${entry.displayLabel} · ${formatQuantity(entry.quantity)} '
+            '${entry.unit.toLowerCase()} de ${entry.counterpartyName}',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              labelText: 'Valor total pagado',
+              prefixText: r'$ ',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, num.tryParse(_ctrl.text.trim())),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

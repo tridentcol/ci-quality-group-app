@@ -173,7 +173,7 @@ class _SalesSearchViewState extends ConsumerState<SalesSearchView> {
           if (widget.header != null) SliverToBoxAdapter(child: widget.header),
           SliverToBoxAdapter(
             child: SearchFilterHeader(
-              hint: 'Buscar cliente, material, consecutivo…',
+              hint: 'Buscar en ventas…',
               query: _filters.query,
               onQueryChanged: (q) =>
                   setState(() => _filters = _filters.copyWith(query: q)),
@@ -205,7 +205,7 @@ class _SalesSearchViewState extends ConsumerState<SalesSearchView> {
                       child: FilterChip(
                         avatar:
                             const Icon(Icons.point_of_sale_outlined, size: 18),
-                        label: Text('Esperando caja ($inCashCount)'),
+                        label: Text('En caja ($inCashCount)'),
                         selected: cashQuick,
                         onSelected: (_) => toggleCash(),
                       ),

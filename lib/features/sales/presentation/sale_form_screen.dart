@@ -506,7 +506,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         absorbing: _saving,
         child: Form(
           key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode: AutovalidateMode.onUnfocus,
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + keyboardInset),
             children: [
@@ -599,7 +599,13 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                 initialDelivered: widget.editingSale?.isDelivered ?? false,
                 initialAt: widget.editingSale?.deliveredAt,
                 initialUrls: widget.editingSale?.deliveryPhotoUrls ?? const [],
-                onChanged: (d) => _delivery = d,
+                onChanged: (d) {
+                  _delivery = d;
+                  // El aviso de "falta la foto" ya no aplica en cuanto hay una.
+                  if (_formError != null && d.error == null && mounted) {
+                    setState(() => _formError = null);
+                  }
+                },
               ),
               if (showPaymentSection) ...[
                 const SizedBox(height: 16),

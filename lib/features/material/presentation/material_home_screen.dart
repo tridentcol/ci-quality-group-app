@@ -147,7 +147,7 @@ class _MaterialHomeScreenState extends ConsumerState<MaterialHomeScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: SearchFilterHeader(
-                    hint: 'Buscar material, empresa, placa, venta…',
+                    hint: 'Buscar en material…',
                     query: _filters.query,
                     onQueryChanged: (q) => setState(
                       () => _filters = _filters.copyWith(query: q),

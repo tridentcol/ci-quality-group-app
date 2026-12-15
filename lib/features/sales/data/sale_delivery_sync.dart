@@ -114,7 +114,6 @@ class SaleDeliverySync {
         quantity: item.quantity,
         unit: item.unit,
         clientName: clientName,
-        originDescription: 'Venta $saleConsecutive',
         materialPhotoUrl: photoUrls.first,
         originPhotoUrl: photoUrls.length > 1 ? photoUrls[1] : null,
         notes: 'Generada por la venta $saleConsecutive',

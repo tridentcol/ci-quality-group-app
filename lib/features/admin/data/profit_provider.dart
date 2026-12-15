@@ -10,12 +10,7 @@ import '../domain/profit_report.dart';
 /// existencias se calculan sobre lo acumulado, no solo sobre el rango.
 final _allEntriesProvider = Provider.autoDispose((ref) {
   return ref.watch(
-    materialEntriesByRangeProvider(
-      MaterialDateRange(
-        start: DateTime(2020),
-        end: DateTime.now().add(const Duration(days: 1)),
-      ),
-    ),
+    materialEntriesByRangeProvider(MaterialDateRange.allTime()),
   );
 });
 
