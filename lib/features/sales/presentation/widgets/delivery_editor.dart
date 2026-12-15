@@ -149,16 +149,23 @@ class _DeliveryEditorState extends State<DeliveryEditor> {
         ),
         if (_delivered) ...[
           const SizedBox(height: 12),
-          InkWell(
+          Semantics(
+            button: true,
+            label: 'Fecha y hora de la entrega: ${formatDateTime(_at)}. '
+                'Toca para cambiarla.',
+            excludeSemantics: true,
             onTap: _pickDateTime,
-            borderRadius: BorderRadius.circular(12),
-            child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Fecha y hora de la entrega',
-                helperText: 'Cámbiala si la entrega fue antes.',
-                suffixIcon: Icon(Icons.schedule_outlined),
+            child: InkWell(
+              onTap: _pickDateTime,
+              borderRadius: BorderRadius.circular(12),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Fecha y hora de la entrega',
+                  helperText: 'Cámbiala si la entrega fue antes.',
+                  suffixIcon: Icon(Icons.schedule_outlined),
+                ),
+                child: Text(formatDateTime(_at)),
               ),
-              child: Text(formatDateTime(_at)),
             ),
           ),
           const SizedBox(height: 12),

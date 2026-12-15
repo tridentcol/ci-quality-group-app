@@ -21,7 +21,27 @@ class SaleCard extends StatelessWidget {
         ? '${sale.items.length} materiales · ${sale.items.first.displayLabel}'
             ' + ${sale.items.length - 1} más'
         : sale.items.first.displayLabel;
-    return Card(
+    final stateLabel = switch (sale.state) {
+      SaleState.generada => 'generada, esperando caja',
+      SaleState.enProceso => 'en proceso en caja',
+      SaleState.procesada => 'procesada',
+      SaleState.cancelada => 'cancelada',
+    };
+    final deliveryLabel = sale.delivery == null
+        ? ''
+        : sale.isDelivered
+            ? ', entregada'
+            : ', entrega pendiente';
+    // Un solo anuncio para lectores de pantalla en vez de recorrer cada
+    // pieza de la tarjeta por separado.
+    return Semantics(
+      button: onTap != null,
+      label: 'Venta ${sale.consecutive}, cliente ${sale.providerName}, '
+          '$material, total ${formatCop(sale.totalValue)}, $stateLabel'
+          '$deliveryLabel',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -52,21 +72,6 @@ class SaleCard extends StatelessWidget {
                   if (sale.createdWithDelegationPayment) ...[
                     const SizedBox(width: 6),
                     const _DelegationBadge(),
-                  ],
-                  if (sale.delivery != null) ...[
-                    const SizedBox(width: 6),
-                    Tooltip(
-                      message: sale.delivery!.label,
-                      child: Icon(
-                        sale.isDelivered
-                            ? Icons.local_shipping_outlined
-                            : Icons.hourglass_top_outlined,
-                        size: 16,
-                        color: sale.isDelivered
-                            ? AppColors.success
-                            : theme.colorScheme.tertiary,
-                      ),
-                    ),
                   ],
                   if (sale.photoUrls.isNotEmpty) ...[
                     const SizedBox(width: 8),
@@ -153,9 +158,61 @@ class SaleCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (sale.delivery != null) ...[
+                const SizedBox(height: 10),
+                _DeliveryLine(sale: sale),
+              ],
             ],
           ),
         ),
+      ),
+      ),
+    );
+  }
+}
+
+/// Estado de entrega con texto e ícono (no solo color): "Entregada · fecha"
+/// o "Entrega pendiente".
+class _DeliveryLine extends StatelessWidget {
+  const _DeliveryLine({required this.sale});
+
+  final Sale sale;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final delivered = sale.isDelivered;
+    final color = delivered ? AppColors.success : theme.colorScheme.tertiary;
+    final text = delivered
+        ? 'Entregada${sale.deliveredAt == null ? '' : ' · ${formatDateTime(sale.deliveredAt!)}'}'
+        : 'Entrega pendiente';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            delivered
+                ? Icons.local_shipping_outlined
+                : Icons.hourglass_top_outlined,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

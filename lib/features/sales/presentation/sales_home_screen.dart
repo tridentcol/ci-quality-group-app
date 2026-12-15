@@ -15,7 +15,11 @@ import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/sales_repository.dart';
 import '../domain/sale.dart';
+import 'widgets/delivery_filter_bar.dart';
 import 'widgets/sale_card.dart';
+
+final _homeDeliveryFilterProvider =
+    StateProvider.autoDispose<DeliveryFilter>((_) => DeliveryFilter.all);
 
 /// Pantalla principal del encargado de ventas. Muestra ventas recientes
 /// + acceso rápido a "Nueva venta". Si hay solicitudes pendientes de
@@ -31,6 +35,7 @@ class SalesHomeScreen extends ConsumerWidget {
       (a) => a.valueOrNull?.fullName ?? 'Usuario',
     ),);
     final salesAsync = ref.watch(recentSalesProvider);
+    final deliveryFilter = ref.watch(_homeDeliveryFilterProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -66,6 +71,7 @@ class SalesHomeScreen extends ConsumerWidget {
           ),
           data: (data) {
             final today = _todaysSummary(data);
+            final visible = data.where(deliveryFilter.matches).toList();
             final pending = data
                 .where((s) =>
                     s.state == SaleState.generada ||
@@ -125,17 +131,42 @@ class SalesHomeScreen extends ConsumerWidget {
                       8,
                     ),
                     sliver: SliverToBoxAdapter(
-                      child: Text(
-                        'Movimientos recientes',
-                        style: theme.textTheme.titleMedium,
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Movimientos recientes',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ),
                   ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverToBoxAdapter(
+                      child: DeliveryFilterBar(
+                        sales: data,
+                        selected: deliveryFilter,
+                        onChanged: (f) => ref
+                            .read(_homeDeliveryFilterProvider.notifier)
+                            .state = f,
+                      ),
+                    ),
+                  ),
+                  if (visible.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: EmptyState(
+                          icon: Icons.local_shipping_outlined,
+                          title: 'Sin ventas con ese estado de entrega',
+                        ),
+                      ),
+                    ),
                   SliverList.separated(
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemCount: data.length,
+                    itemCount: visible.length,
                     itemBuilder: (context, i) {
-                      final sale = data[i];
+                      final sale = visible[i];
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: SaleCard(

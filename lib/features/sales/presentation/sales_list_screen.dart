@@ -17,6 +17,7 @@ import '../../cashier/data/cashier_repository.dart';
 import '../data/sales_repository.dart';
 import '../domain/payment.dart';
 import '../domain/sale.dart';
+import 'widgets/delivery_filter_bar.dart';
 import 'widgets/sale_card.dart';
 
 /// Listado de ventas con filtros por rango de fechas, métricas y exportación.
@@ -34,6 +35,7 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
   late DateTime _start;
   late DateTime _end;
   String _query = '';
+  DeliveryFilter _delivery = DeliveryFilter.all;
   bool _exporting = false;
 
   @override
@@ -164,34 +166,54 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
                               s.payerName.toLowerCase().contains(q);
                         }).toList();
 
-                  if (filtered.isEmpty) {
-                    return ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: [
-                        EmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: data.isEmpty
-                              ? 'Sin ventas en el rango'
-                              : 'Sin coincidencias',
-                          message: data.isEmpty
-                              ? 'Cambia el rango o registra una nueva venta.'
-                              : 'Prueba con otra palabra clave.',
+                  // Los conteos del filtro de entrega parten de lo que ya pasó
+                  // la búsqueda, para que cuadren con lo que se verá.
+                  final byDelivery =
+                      filtered.where(_delivery.matches).toList();
+                  final Widget body = byDelivery.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            EmptyState(
+                              icon: Icons.receipt_long_outlined,
+                              title: data.isEmpty
+                                  ? 'Sin ventas en el rango'
+                                  : 'Sin coincidencias',
+                              message: data.isEmpty
+                                  ? 'Cambia el rango o registra una nueva venta.'
+                                  : 'Prueba con otra palabra clave o quita el '
+                                      'filtro de entrega.',
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                          itemCount: byDelivery.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (context, i) {
+                            final sale = byDelivery[i];
+                            return SaleCard(
+                              sale: sale,
+                              onTap: () => context.push('/sales/${sale.id}'),
+                            );
+                          },
+                        );
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: DeliveryFilterBar(
+                            sales: filtered,
+                            selected: _delivery,
+                            onChanged: (f) => setState(() => _delivery = f),
+                          ),
                         ),
-                      ],
-                    );
-                  }
-
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) {
-                      final sale = filtered[i];
-                      return SaleCard(
-                        sale: sale,
-                        onTap: () => context.push('/sales/${sale.id}'),
-                      );
-                    },
+                      ),
+                      Expanded(child: body),
+                    ],
                   );
                 },
               ),

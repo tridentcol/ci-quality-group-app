@@ -562,7 +562,6 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                 ],
                 decoration: const InputDecoration(
                   labelText: 'Teléfono de contacto (opcional)',
-                  prefixIcon: Icon(Icons.phone_outlined),
                 ),
               ),
               const SizedBox(height: 12),

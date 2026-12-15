@@ -97,7 +97,12 @@ class PhotoThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
+    return Semantics(
+      button: true,
+      label: 'Foto ${index + 1} de ${urls.length}. Toca para ampliar.',
+      excludeSemantics: true,
+      onTap: () => openPhotoViewer(context, urls, initialIndex: index),
+      child: InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () => openPhotoViewer(context, urls, initialIndex: index),
       child: ClipRRect(
@@ -114,6 +119,7 @@ class PhotoThumb extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
