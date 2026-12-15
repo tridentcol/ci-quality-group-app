@@ -63,6 +63,27 @@ enum SaleFinancialStatus {
 /// Para queries y filtros legacy (auditor por material/variant), los
 /// campos del primer item se mirrorean a campos top-level de `Sale`
 /// (`material`, `materialVariant`, `unit`, `quantity`, `unitPrice`).
+/// Estado de entrega del material de una venta. Independiente del workflow
+/// de caja y del estado financiero: es lo que dice si el material ya salió
+/// de la bodega. Las ventas anteriores a este campo no lo tienen
+/// ([Sale.delivery] es null) y no muestran estado.
+enum DeliveryStatus {
+  pending('pending'),
+  delivered('delivered');
+
+  const DeliveryStatus(this.id);
+  final String id;
+
+  String get label => this == DeliveryStatus.delivered ? 'Entregada' : 'Pendiente';
+
+  static DeliveryStatus? fromId(String? id) {
+    for (final s in DeliveryStatus.values) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+}
+
 class SaleItem {
   const SaleItem({
     required this.material,
@@ -172,6 +193,12 @@ class Sale {
     this.createdWithDelegationPayment = false,
     this.photoUrls = const [],
     this.clientPhone,
+    this.delivery,
+    this.deliveredAt,
+    this.deliveredBy,
+    this.deliveredByName,
+    this.deliveryPhotoUrls = const [],
+    this.deliveryEntryCount = 0,
   });
 
   final String id;
@@ -336,6 +363,28 @@ class Sale {
   /// su venta más reciente (igual que la cédula) para no volver a pedirlo.
   final String? clientPhone;
 
+  // -------- Entrega --------
+
+  /// `null` en ventas anteriores a este campo (no se les muestra estado).
+  final DeliveryStatus? delivery;
+
+  /// Fecha y hora en que salió el material. Editable: puede cargarse o
+  /// corregirse después de la entrega.
+  final DateTime? deliveredAt;
+  final String? deliveredBy;
+  final String? deliveredByName;
+
+  /// Fotos de la entrega (`sales/{id}/delivery_*.jpg`). Son también la foto
+  /// de las salidas de material que se generan a partir de la venta.
+  final List<String> deliveryPhotoUrls;
+
+  /// Cuántas salidas de material (`material_entries/{saleId}_{i}`) hay hoy
+  /// generadas por esta venta, una por ítem. Permite resincronizar y borrar
+  /// sin consultar la colección.
+  final int deliveryEntryCount;
+
+  bool get isDelivered => delivery == DeliveryStatus.delivered;
+
   // -------- Helpers --------
 
   /// Monto efectivo "real" — usa `cashAmount` si existe, si no infiere
@@ -462,6 +511,14 @@ class Sale {
         'createdWithDelegationPayment': createdWithDelegationPayment,
         'photoUrls': photoUrls,
         'clientPhone': clientPhone,
+        'deliveryStatus': delivery?.id,
+        'deliveredAt': deliveredAt == null
+            ? null
+            : Timestamp.fromDate(AppClock.toInstant(deliveredAt!)),
+        'deliveredBy': deliveredBy,
+        'deliveredByName': deliveredByName,
+        'deliveryPhotoUrls': deliveryPhotoUrls,
+        'deliveryEntryCount': deliveryEntryCount,
       };
 
   factory Sale.fromSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
@@ -580,6 +637,15 @@ class Sale {
           (data['createdWithDelegationPayment'] as bool?) ?? false,
       photoUrls: (data['photoUrls'] as List?)?.cast<String>() ?? const [],
       clientPhone: data['clientPhone'] as String?,
+      delivery: DeliveryStatus.fromId(data['deliveryStatus'] as String?),
+      deliveredAt: data['deliveredAt'] == null
+          ? null
+          : AppClock.fromInstant((data['deliveredAt'] as Timestamp).toDate()),
+      deliveredBy: data['deliveredBy'] as String?,
+      deliveredByName: data['deliveredByName'] as String?,
+      deliveryPhotoUrls:
+          (data['deliveryPhotoUrls'] as List?)?.cast<String>() ?? const [],
+      deliveryEntryCount: (data['deliveryEntryCount'] as num?)?.toInt() ?? 0,
     );
   }
 }

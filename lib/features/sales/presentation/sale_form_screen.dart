@@ -22,6 +22,7 @@ import '../../admin/domain/sales_delegation.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/sales_repository.dart';
 import '../domain/sale.dart';
+import 'widgets/delivery_editor.dart';
 import 'widgets/sale_payment_section.dart';
 
 const _defaultUnit = 'Kilogramos';
@@ -88,6 +89,10 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   /// `MultiPhotoPickerField`; se leen al enviar.
   List<String> _keptPhotoUrls = [];
   List<Uint8List> _newPhotos = [];
+
+  /// Estado de entrega que dejó el usuario en el editor (null hasta que
+  /// el editor publique su primer valor; equivale a pendiente).
+  DeliveryDraft? _delivery;
 
   bool get _isEdit => widget.editingSale != null;
 
@@ -325,6 +330,11 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       }
     }
     final paymentDropped = _didFillPayment && !acceptingPayment;
+    final deliveryError = _delivery?.error;
+    if (deliveryError != null) {
+      _setError(deliveryError);
+      return;
+    }
 
     setState(() => _saving = true);
     try {
@@ -358,6 +368,16 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         await repo.deletePhotosByUrl(
           editing.photoUrls.where((u) => !_keptPhotoUrls.contains(u)),
         );
+        final delivery = _delivery;
+        if (delivery != null && delivery.changedFrom(editing)) {
+          await saveSaleDelivery(
+            repo: repo,
+            sale: editing,
+            draft: delivery,
+            actorUid: profile.uid,
+            actorName: profile.fullName,
+          );
+        }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Venta actualizada.')),
@@ -370,6 +390,22 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         final saleRef = repo.newSaleRef();
         final photoUrls = await _uploadPhotos(repo, saleRef.id);
         if (photoUrls == null) return;
+        // Si la venta se registra ya entregada, sus fotos de entrega suben
+        // junto con las demás y la entrega se guarda en el mismo envío.
+        final delivery = _delivery;
+        final deliveredOnCreate = delivery?.delivered ?? false;
+        var deliveryUrls = <String>[];
+        if (deliveredOnCreate && delivery!.newPhotos.isNotEmpty) {
+          try {
+            deliveryUrls = await repo.uploadPhotos(saleRef.id, delivery.newPhotos);
+          } catch (e) {
+            await repo.deletePhotosByUrl(photoUrls);
+            _setError(
+              'No se pudieron subir las fotos de la entrega: ${friendlyError(e)}',
+            );
+            return;
+          }
+        }
         final Sale sale;
         try {
           sale = await repo.createSale(
@@ -395,9 +431,12 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             delegationPaymentPayerName: draftToSend?.payerName,
             saleRef: saleRef,
             photoUrls: photoUrls,
+            delivered: deliveredOnCreate,
+            deliveredAt: deliveredOnCreate ? delivery!.at : null,
+            deliveryPhotoUrls: deliveryUrls,
           );
         } catch (_) {
-          await repo.deletePhotosByUrl(photoUrls);
+          await repo.deletePhotosByUrl([...photoUrls, ...deliveryUrls]);
           rethrow;
         }
         if (mounted) {
@@ -554,6 +593,14 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                   _keptPhotoUrls = kept;
                   _newPhotos = fresh;
                 },
+              ),
+              const SizedBox(height: 16),
+              DeliveryEditor(
+                key: const ValueKey('sale-delivery'),
+                initialDelivered: widget.editingSale?.isDelivered ?? false,
+                initialAt: widget.editingSale?.deliveredAt,
+                initialUrls: widget.editingSale?.deliveryPhotoUrls ?? const [],
+                onChanged: (d) => _delivery = d,
               ),
               if (showPaymentSection) ...[
                 const SizedBox(height: 16),

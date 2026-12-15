@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../shared/widgets/photo_count_badge.dart';
@@ -51,6 +52,21 @@ class SaleCard extends StatelessWidget {
                   if (sale.createdWithDelegationPayment) ...[
                     const SizedBox(width: 6),
                     const _DelegationBadge(),
+                  ],
+                  if (sale.delivery != null) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: sale.delivery!.label,
+                      child: Icon(
+                        sale.isDelivered
+                            ? Icons.local_shipping_outlined
+                            : Icons.hourglass_top_outlined,
+                        size: 16,
+                        color: sale.isDelivered
+                            ? AppColors.success
+                            : theme.colorScheme.tertiary,
+                      ),
+                    ),
                   ],
                   if (sale.photoUrls.isNotEmpty) ...[
                     const SizedBox(width: 8),

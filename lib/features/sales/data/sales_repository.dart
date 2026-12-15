@@ -12,6 +12,7 @@ import '../../../core/utils/text_match.dart';
 import '../../../shared/models/app_notification.dart';
 import '../../../shared/services/notifications_repository.dart';
 import '../../auth/data/auth_repository.dart';
+import 'sale_delivery_sync.dart';
 import '../domain/payment.dart';
 import '../domain/sale.dart';
 
@@ -26,6 +27,8 @@ class SalesRepository {
   final FirebaseFirestore _firestore;
   final NotificationsRepository _notifications;
   final FirebaseStorage _storage;
+
+  late final SaleDeliverySync _sync = SaleDeliverySync(_firestore);
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(FirestorePaths.sales);
@@ -126,11 +129,19 @@ class SalesRepository {
     DocumentReference<Map<String, dynamic>>? saleRef,
     List<String> photoUrls = const [],
     String? clientPhone,
+    // Entrega: si la venta ya salió de bodega al crearla, se registra la
+    // entrega y se generan sus salidas de material en la misma transacción.
+    bool delivered = false,
+    DateTime? deliveredAt,
+    List<String> deliveryPhotoUrls = const [],
   }) async {
     assert(items.isNotEmpty, 'createSale requiere al menos un item.');
     final now = AppClock.now();
     final docRef = saleRef ?? _col.doc();
 
+    if (delivered && deliveryPhotoUrls.isEmpty) {
+      throw StateError('Una venta entregada necesita al menos una foto.');
+    }
     final hasDelegationPayment =
         ((delegationPaymentCashAmount ?? 0) > 0) ||
             ((delegationPaymentTransferAmount ?? 0) > 0);
@@ -140,6 +151,9 @@ class SalesRepository {
       final current = (counterSnap.data()?['value'] as num?)?.toInt() ?? 0;
       final next = current + 1;
       final consecutive = _formatConsecutive(next);
+      final syncPlan = delivered
+          ? await _sync.load(txn, saleId: docRef.id, existingCount: 0)
+          : null;
 
       final totalValue =
           items.fold<num>(0, (a, i) => a + i.quantity * i.unitPrice);
@@ -204,10 +218,32 @@ class SalesRepository {
         createdWithDelegationPayment: hasDelegationPayment,
         photoUrls: photoUrls,
         clientPhone: clientPhone,
+        delivery:
+            delivered ? DeliveryStatus.delivered : DeliveryStatus.pending,
+        deliveredAt: delivered ? (deliveredAt ?? now) : null,
+        deliveredBy: delivered ? createdBy : null,
+        deliveredByName: delivered ? createdByName : null,
+        deliveryPhotoUrls: delivered ? deliveryPhotoUrls : const [],
+        deliveryEntryCount: delivered ? items.length : 0,
       );
 
       txn.set(_counterRef, {'value': next}, SetOptions(merge: true));
       txn.set(docRef, sale.toMap());
+      if (syncPlan != null) {
+        _sync.apply(
+          txn,
+          syncPlan,
+          saleId: docRef.id,
+          saleConsecutive: consecutive,
+          clientName: providerName,
+          items: items,
+          delivered: true,
+          deliveredAt: sale.deliveredAt,
+          photoUrls: deliveryPhotoUrls,
+          actorUid: createdBy,
+          actorName: createdByName,
+        );
+      }
 
       if (hasDelegationPayment) {
         final paymentRef = docRef.collection('payments').doc();
@@ -322,45 +358,75 @@ class SalesRepository {
       'updatedAt': Timestamp.fromDate(AppClock.toInstant(AppClock.now())),
     };
 
-    // Sin cambio de items: patch directo, no necesita lectura previa.
-    if (items == null) {
+    // Sin cambio de items ni de cliente: patch directo, no necesita lectura
+    // previa (esos dos son los únicos que afectan totales y salidas).
+    if (items == null && providerName == null) {
       await _col.doc(id).update(basePatch);
       return;
     }
 
-    assert(items.isNotEmpty, 'updateSale: items no puede quedar vacío.');
-    final first = items.first;
-    final newTotal =
-        items.fold<num>(0, (a, i) => a + i.quantity * i.unitPrice);
+    assert(
+      items == null || items.isNotEmpty,
+      'updateSale: items no puede quedar vacío.',
+    );
 
-    // Con cambio de items: transacción para leer paidAmount/lossAmount
-    // y recomputar agregados atomicamente. Mismo patrón que registerPayment
-    // en CashierRepository — así el saldo y el financialStatus de la
-    // venta quedan consistentes con el nuevo total inmediatamente, sin
-    // tener que esperar a que se registre un nuevo abono.
+    // Con cambio de items o de cliente: transacción para leer
+    // paidAmount/lossAmount y recomputar agregados atomicamente, y para
+    // resincronizar las salidas de material si la venta ya se entregó. Mismo
+    // patrón que registerPayment en CashierRepository — así el saldo y el
+    // financialStatus de la venta quedan consistentes con el nuevo total
+    // inmediatamente, sin esperar a que se registre un nuevo abono.
     await _firestore.runTransaction((txn) async {
       final ref = _col.doc(id);
       final snap = await txn.get(ref);
       if (!snap.exists) {
         throw StateError('La venta no existe.');
       }
-      final data = snap.data()!;
-      final paidAmount = (data['paidAmount'] as num?) ?? 0;
-      final lossAmount = (data['lossAmount'] as num?) ?? 0;
+      final current = Sale.fromSnapshot(snap);
+      final newItems = items ?? current.items;
+      final newProvider = providerName ?? current.providerName;
+      final syncPlan = current.isDelivered
+          ? await _sync.load(
+              txn,
+              saleId: id,
+              existingCount: current.deliveryEntryCount,
+            )
+          : null;
+
+      final first = newItems.first;
+      final newTotal =
+          newItems.fold<num>(0, (a, i) => a + i.quantity * i.unitPrice);
       final newOutstanding = Sale.computeOutstandingBalance(
         totalValue: newTotal,
-        paidAmount: paidAmount,
-        lossAmount: lossAmount,
+        paidAmount: current.paidAmount,
+        lossAmount: current.lossAmount,
       );
       final newStatus = Sale.computeFinancialStatus(
         totalValue: newTotal,
-        paidAmount: paidAmount,
-        lossAmount: lossAmount,
+        paidAmount: current.paidAmount,
+        lossAmount: current.lossAmount,
       );
+
+      var entryCount = current.deliveryEntryCount;
+      if (syncPlan != null) {
+        entryCount = _sync.apply(
+          txn,
+          syncPlan,
+          saleId: id,
+          saleConsecutive: current.consecutive,
+          clientName: newProvider,
+          items: newItems,
+          delivered: true,
+          deliveredAt: current.deliveredAt,
+          photoUrls: current.deliveryPhotoUrls,
+          actorUid: current.deliveredBy ?? current.createdBy,
+          actorName: current.deliveredByName ?? current.createdByName,
+        );
+      }
 
       txn.update(ref, {
         ...basePatch,
-        'items': items.map((i) => i.toMap()).toList(),
+        'items': newItems.map((i) => i.toMap()).toList(),
         'material': first.material,
         'materialVariant': first.materialVariant,
         'unit': first.unit,
@@ -369,6 +435,71 @@ class SalesRepository {
         'totalValue': newTotal,
         'outstandingBalance': newOutstanding,
         'financialStatus': newStatus.id,
+        if (syncPlan != null) 'deliveryEntryCount': entryCount,
+      });
+    });
+  }
+
+  /// Marca o desmarca la entrega de una venta y deja sus salidas de
+  /// material sincronizadas, todo en una transacción.
+  ///
+  /// - `delivered: true` exige al menos una foto ([photoUrls], las ya
+  ///   subidas a Storage: las que se conservan más las nuevas) y fija
+  ///   `deliveredAt` (por defecto ahora; se puede corregir después).
+  /// - `delivered: false` vuelve la venta a pendiente y borra sus salidas.
+  ///
+  /// No requiere estar dentro de la ventana de 24 h: la entrega se puede
+  /// cargar o corregir en cualquier momento (ver `firestore.rules`).
+  Future<void> setDelivery({
+    required String saleId,
+    required bool delivered,
+    DateTime? deliveredAt,
+    List<String> photoUrls = const [],
+    required String actorUid,
+    required String actorName,
+  }) async {
+    if (delivered && photoUrls.isEmpty) {
+      throw StateError('Una venta entregada necesita al menos una foto.');
+    }
+    await _firestore.runTransaction((txn) async {
+      final ref = _col.doc(saleId);
+      final snap = await txn.get(ref);
+      if (!snap.exists) throw StateError('La venta no existe.');
+      final sale = Sale.fromSnapshot(snap);
+      if (sale.state == SaleState.cancelada) {
+        throw StateError('No se puede registrar la entrega de una venta cancelada.');
+      }
+      final plan = await _sync.load(
+        txn,
+        saleId: saleId,
+        existingCount: sale.deliveryEntryCount,
+      );
+      final at = deliveredAt ?? AppClock.now();
+      final count = _sync.apply(
+        txn,
+        plan,
+        saleId: saleId,
+        saleConsecutive: sale.consecutive,
+        clientName: sale.providerName,
+        items: sale.items,
+        delivered: delivered,
+        deliveredAt: at,
+        photoUrls: photoUrls,
+        actorUid: actorUid,
+        actorName: actorName,
+      );
+      txn.update(ref, {
+        'deliveryStatus': (delivered
+                ? DeliveryStatus.delivered
+                : DeliveryStatus.pending)
+            .id,
+        'deliveredAt':
+            delivered ? Timestamp.fromDate(AppClock.toInstant(at)) : null,
+        'deliveredBy': delivered ? actorUid : null,
+        'deliveredByName': delivered ? actorName : null,
+        'deliveryPhotoUrls': delivered ? photoUrls : <String>[],
+        'deliveryEntryCount': count,
+        'updatedAt': Timestamp.fromDate(AppClock.toInstant(AppClock.now())),
       });
     });
   }
@@ -385,9 +516,18 @@ class SalesRepository {
   Future<void> deleteSale(String id) async {
     final ref = _col.doc(id);
     final payments = await ref.collection('payments').get();
+    final saleSnap = await ref.get();
+    final entryCount =
+        (saleSnap.data()?['deliveryEntryCount'] as num?)?.toInt() ?? 0;
     final batch = _firestore.batch();
     for (final doc in payments.docs) {
       batch.delete(doc.reference);
+    }
+    // Las salidas de material que generó la venta se van con ella.
+    for (final entryId in SaleDeliverySync.entryIds(id, entryCount)) {
+      batch.delete(
+        _firestore.collection(FirestorePaths.materialEntries).doc(entryId),
+      );
     }
     batch.delete(ref);
     await batch.commit();

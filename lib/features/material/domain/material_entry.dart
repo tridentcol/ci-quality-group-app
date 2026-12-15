@@ -56,6 +56,8 @@ class MaterialEntry {
     required this.createdAt,
     this.updatedAt,
     this.editableUntil,
+    this.saleId,
+    this.saleConsecutive,
   });
 
   final String id;
@@ -109,6 +111,14 @@ class MaterialEntry {
   /// `Sale.editableUntil` — se fija al crear y nunca se reasigna.
   final DateTime? editableUntil;
 
+  /// Venta que generó esta salida (`null` si se registró a mano). Las
+  /// salidas generadas por una venta no se editan desde material: se
+  /// cambian en la entrega de la venta, que las resincroniza.
+  final String? saleId;
+  final String? saleConsecutive;
+
+  bool get isFromSale => saleId != null;
+
   bool get isEditable =>
       editableUntil == null || AppClock.now().isBefore(editableUntil!);
 
@@ -139,6 +149,8 @@ class MaterialEntry {
         'editableUntil': editableUntil == null
             ? null
             : Timestamp.fromDate(AppClock.toInstant(editableUntil!)),
+        'saleId': saleId,
+        'saleConsecutive': saleConsecutive,
       };
 
   factory MaterialEntry.fromSnapshot(
@@ -173,6 +185,8 @@ class MaterialEntry {
           : AppClock.fromInstant(
               (data['editableUntil'] as Timestamp).toDate(),
             ),
+      saleId: data['saleId'] as String?,
+      saleConsecutive: data['saleConsecutive'] as String?,
     );
   }
 }

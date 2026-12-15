@@ -16,10 +16,12 @@ import '../../../shared/widgets/photo_viewer.dart';
 import '../../../shared/widgets/state_pill.dart';
 import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/app_user.dart';
 import '../../cashier/data/cashier_repository.dart';
 import '../data/sales_repository.dart';
 import '../domain/payment.dart';
 import '../domain/sale.dart';
+import 'widgets/delivery_editor.dart';
 
 /// Detalle de una venta. Permite editar/anular cuando:
 ///  - El usuario es admin (siempre).
@@ -71,6 +73,33 @@ class _SaleDetailBody extends ConsumerWidget {
     final until = sale.editableUntil;
     if (until == null) return false;
     return AppClock.now().isBefore(until);
+  }
+
+  /// La entrega se puede cargar o corregir fuera de la ventana de 24 h:
+  /// la rule solo exige poder operar ventas, caja o material.
+  bool _canDeliver(WidgetRef ref) {
+    final profile = ref.read(currentProfileProvider).valueOrNull;
+    if (profile == null || sale.state == SaleState.cancelada) return false;
+    return profile.isAdmin ||
+        profile.can(AppModule.sales, Access.operate) ||
+        profile.can(AppModule.cashier, Access.operate) ||
+        profile.can(AppModule.material, Access.operate);
+  }
+
+  Future<void> _editDelivery(BuildContext context, WidgetRef ref) async {
+    final profile = ref.read(currentProfileProvider).valueOrNull;
+    if (profile == null) return;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _DeliverySheet(sale: sale, profile: profile),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entrega actualizada.')),
+      );
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -198,6 +227,18 @@ class _SaleDetailBody extends ConsumerWidget {
             ),
           ),
         ),
+        if (sale.delivery != null) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _DeliveryCard(
+              sale: sale,
+              onEdit: _canDeliver(ref)
+                  ? () => _editDelivery(context, ref)
+                  : null,
+            ),
+          ),
+        ],
         // Registro fotográfico: lo ve cualquiera que pueda abrir la venta
         // (ventas, caja, auditoría).
         if (sale.photoUrls.isNotEmpty) ...[
@@ -258,6 +299,208 @@ class _SaleDetailBody extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Estado de entrega del material: pendiente o entregada (con fecha, quién
+/// la registró y sus fotos). Con [onEdit] permite marcarla o corregirla.
+class _DeliveryCard extends StatelessWidget {
+  const _DeliveryCard({required this.sale, this.onEdit});
+
+  final Sale sale;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final delivered = sale.isDelivered;
+    final color = delivered ? AppColors.success : theme.colorScheme.tertiary;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  delivered
+                      ? Icons.local_shipping_outlined
+                      : Icons.hourglass_top_outlined,
+                  size: 18,
+                  color: color,
+                ),
+                const SizedBox(width: 8),
+                Text('Entrega', style: theme.textTheme.titleSmall),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    sale.delivery!.label,
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: color, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            if (delivered) ...[
+              const SizedBox(height: 12),
+              if (sale.deliveredAt != null)
+                _Row(
+                  label: 'Entregada el',
+                  value: formatDateTime(sale.deliveredAt!),
+                ),
+              if (sale.deliveredByName != null)
+                _Row(label: 'Registrada por', value: sale.deliveredByName!),
+              if (sale.deliveryPhotoUrls.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < sale.deliveryPhotoUrls.length; i++)
+                      PhotoThumb(
+                        urls: sale.deliveryPhotoUrls,
+                        index: i,
+                        size: 96,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                'Cada material entregado quedó como salida en Control de '
+                'material.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
+            if (onEdit != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: delivered
+                    ? OutlinedButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Editar entrega'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.local_shipping_outlined),
+                        label: const Text('Marcar como entregada'),
+                      ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja para marcar o corregir la entrega de una venta ya registrada.
+class _DeliverySheet extends ConsumerStatefulWidget {
+  const _DeliverySheet({required this.sale, required this.profile});
+
+  final Sale sale;
+  final AppUser profile;
+
+  @override
+  ConsumerState<_DeliverySheet> createState() => _DeliverySheetState();
+}
+
+class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
+  DeliveryDraft? _draft;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    final draft = _draft;
+    if (draft == null) return;
+    final error = draft.error;
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    if (!draft.changedFrom(widget.sale)) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await saveSaleDelivery(
+        repo: ref.read(salesRepositoryProvider),
+        sale: widget.sale,
+        draft: draft,
+        actorUid: widget.profile.uid,
+        actorName: widget.profile.fullName,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sale = widget.sale;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Entrega de ${sale.consecutive}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 16),
+            DeliveryEditor(
+              initialDelivered: sale.isDelivered,
+              initialAt: sale.deliveredAt,
+              initialUrls: sale.deliveryPhotoUrls,
+              onChanged: (d) => _draft = d,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    )
+                  : const Text('Guardar entrega'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

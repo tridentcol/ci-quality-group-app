@@ -37,12 +37,16 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
           final profile = ref.watch(currentProfileProvider).valueOrNull;
           // Admin no tiene ventana de tiempo (igual que en sales/hours) —
           // solo el creador (rol hours) está limitado a las 24h.
-          final canEdit = profile != null &&
+          // Una salida generada por una venta se cambia desde la entrega de
+          // la venta (la resincroniza): editarla o borrarla acá la dejaría
+          // desalineada con la venta.
+          final canEdit = !entry.isFromSale &&
+              profile != null &&
               (profile.isAdmin ||
                   (profile.can(AppModule.material, Access.operate) &&
                       profile.uid == entry.createdBy &&
                       entry.isEditable));
-          final canDelete = profile?.isAdmin ?? false;
+          final canDelete = !entry.isFromSale && (profile?.isAdmin ?? false);
 
           // En desktop (pantalla ancha), sin este límite las fotos —
           // que están en un Row con Expanded + AspectRatio 1:1 — crecen
@@ -98,6 +102,12 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (entry.isFromSale)
+                            _DetailRow(
+                              label: 'Origen',
+                              value: 'Entrega de la venta '
+                                  '${entry.saleConsecutive ?? ''}',
+                            ),
                           _DetailRow(
                             label: entry.type.counterpartyLabel,
                             value: entry.counterpartyName,

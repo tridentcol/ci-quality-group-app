@@ -106,6 +106,11 @@ Reglas:
 | `lossReason`           | String?    | Razón obligatoria al marcar pérdida.             |
 | `photoUrls`            | List<String> | Registro fotográfico: hasta 5 URLs de descarga de Storage (`sales/{id}/<timestamp>_<n>.jpg`). Opcional; las ventas anteriores no tienen el campo y leen como lista vacía. Se suben antes de crear el doc (el id se reserva con `SalesRepository.newSaleRef()`); se editan solo dentro de la ventana de 24 h; al borrar la venta se limpia `sales/{id}/`. |
 | `clientPhone`          | String?    | Teléfono de contacto del cliente. Opcional. Se autocompleta en el formulario con el de la venta más reciente del mismo cliente (`SalesRepository.latestClientInfoFor`, junto con la cédula) y es "sticky": no pisa lo que el usuario escribió a mano. |
+| `deliveryStatus`       | String?    | `'pending' \| 'delivered'`. `null` en ventas anteriores a este campo (no muestran estado). Las ventas nuevas arrancan `pending`. Independiente del workflow de caja y del estado financiero. |
+| `deliveredAt`          | Timestamp? | Fecha y hora en que salió el material. Se propone la del momento al marcar entregada y es editable (para cargar o corregir la entrega después). |
+| `deliveredBy` / `deliveredByName` | String? | Quién registró la entrega. |
+| `deliveryPhotoUrls`    | List<String> | Fotos de la entrega (`sales/{id}/<timestamp>_<n>.jpg`). Obligatoria al menos una cuando está entregada; son también la foto de las salidas de material generadas. |
+| `deliveryEntryCount`   | int        | Cuántas salidas de material (`material_entries/{saleId}_{i}`) tiene hoy la venta, una por ítem. Permite resincronizar y borrar sin consultar la colección. |
 
 **Backwards-compat**: ventas viejas no tienen `cashAmount`/`transferAmount`/`transferDestination`.
 El modelo `Sale` los expone como `cashPortion` / `transferPortion` con
@@ -288,6 +293,7 @@ contador (`counters/material_entries_consecutive` y
 | `createdBy` / `createdByName` / `createdAt` | | Igual que `Sale`.        |
 | `updatedAt`           | Timestamp? |                                          |
 | `editableUntil`       | Timestamp? | `createdAt + 24h`, mismo patrón que sales/hours. |
+| `saleId` / `saleConsecutive` | String? | Venta que generó esta salida (`null` si se registró a mano). Ver "Sincronización venta → salida". |
 
 `MaterialEntry.counterpartyName` (getter, no persistido) devuelve
 `providerName` o `clientName` según el `type` — lo usan el dashboard y
@@ -330,6 +336,28 @@ Reglas:
   por rol sigue viviendo en `firestore.rules` (`material_entries` solo
   admin/hours) — el `entryId` en el path de Storage es un id de
   Firestore autogenerado (~20 caracteres al azar), no adivinable.
+
+#### Sincronización venta → salida de material
+
+Al marcar una venta como **entregada** (en el formulario o desde el detalle)
+`SalesRepository.setDelivery` / `createSale` escriben, en la misma
+transacción, una salida (`type: salida`, consecutivo `SAL-XXX` del contador
+de salidas) por **cada ítem** de la venta, con id determinístico
+`{saleId}_{índice}` (`SaleDeliverySync`). Por eso es idempotente:
+
+- volver a guardar la entrega, cambiar los ítems o el cliente de la venta
+  entregada **reescribe** esas salidas conservando su consecutivo;
+- si la venta queda con menos ítems, borra las que sobran;
+- volver a `pending` o borrar la venta **borra** sus salidas;
+- la foto de la salida es la primera foto de la entrega, y la fecha es
+  `deliveredAt`.
+
+Una salida con `saleId` no se edita ni se borra desde Control de material
+(se cambia en la entrega de la venta). Reglas: ventas, caja y material
+pueden crear/actualizar/borrar salidas con `saleId` y escribir el contador
+de salidas; leen únicamente las salidas con `saleId`. La entrega se puede
+guardar fuera de la ventana de 24 h porque la rule de `sales` acepta
+updates que solo toquen los campos de entrega.
 
 ### `material_costs/{entryId}`
 

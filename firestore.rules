@@ -154,11 +154,19 @@ service cloud.firestore {
       allow read: if isAdmin() || can('sales', 1) || can('cashier', 1)
         || can('audit', 1) || can('cashClose', 2);
       allow create: if isAdmin() || can('sales', 2);
+      // La entrega (estado, fecha, fotos y conteo de salidas) se puede cargar
+      // o corregir en cualquier momento por quien opera ventas, caja o
+      // material, sin la ventana de 24 h: solo toca esos campos.
       allow update: if isAdmin()
         || can('cashier', 2)
         || (can('sales', 2)
             && resource.data.createdBy == request.auth.uid
-            && resource.data.get('editableUntil', request.time) > request.time);
+            && resource.data.get('editableUntil', request.time) > request.time)
+        || ((can('sales', 2) || can('material', 2))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'deliveryStatus', 'deliveredAt', 'deliveredBy', 'deliveredByName',
+              'deliveryPhotoUrls', 'deliveryEntryCount', 'updatedAt'
+            ]));
       allow delete: if isAdmin();
 
       // ---------- Payments (subcolección) ----------
@@ -250,8 +258,11 @@ service cloud.firestore {
     match /counters/material_entries_consecutive {
       allow read, write: if isAdmin() || can('material', 2);
     }
+    // Las salidas también las genera una venta al entregarse, así que ventas
+    // y caja necesitan el contador además de material.
     match /counters/material_exits_consecutive {
-      allow read, write: if isAdmin() || can('material', 2);
+      allow read, write: if isAdmin() || can('material', 2)
+        || can('sales', 2) || can('cashier', 2);
     }
 
     // ---------- Settings (jornada laboral, delegación caja, …) ----------
@@ -378,9 +389,23 @@ service cloud.firestore {
         && request.resource.data.totalCost is number
         && request.resource.data.totalCost >= 0;
     }
+    // Una salida con `saleId` la genera la venta al entregarse
+    // (`SaleDeliverySync`): además de quien opera material, la pueden crear,
+    // actualizar y borrar ventas y caja, pero solo desde la entrega de la
+    // venta. Una salida "de venta" siempre es de tipo salida.
+    function isSaleLinkedWriter() {
+      return can('sales', 2) || can('cashier', 2) || can('material', 2);
+    }
     match /material_entries/{id} {
-      allow read: if isAdmin() || can('material', 1) || can('cashClose', 2);
-      allow create: if (isAdmin() || can('material', 2))
+      // Ventas y caja leen únicamente las salidas que generó una venta (la
+      // sincronización necesita releerlas); el resto del material no.
+      allow read: if isAdmin() || can('material', 1) || can('cashClose', 2)
+        || ((can('sales', 1) || can('cashier', 1))
+            && resource.data.get('saleId', null) != null);
+      allow create: if (isAdmin() || can('material', 2)
+            || (isSaleLinkedWriter()
+                && request.resource.data.get('saleId', null) != null
+                && request.resource.data.type == 'salida'))
         && request.resource.data.type in ['ingreso', 'salida']
         && isStorageUrl(request.resource.data.materialPhotoUrl)
         && (
@@ -394,10 +419,12 @@ service cloud.firestore {
       allow update: if (isAdmin()
             || (can('material', 2)
                 && resource.data.createdBy == request.auth.uid
-                && resource.data.get('editableUntil', request.time) > request.time))
+                && resource.data.get('editableUntil', request.time) > request.time)
+            || (isSaleLinkedWriter() && resource.data.get('saleId', null) != null))
         && request.resource.data.type == resource.data.type
         && request.resource.data.consecutive == resource.data.consecutive;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin()
+        || (isSaleLinkedWriter() && resource.data.get('saleId', null) != null);
     }
 
     // ---------- Gastos de bodega ----------
