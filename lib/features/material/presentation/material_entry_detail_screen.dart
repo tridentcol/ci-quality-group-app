@@ -7,6 +7,7 @@ import '../../../core/utils/dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../auth/data/auth_repository.dart';
+import '../data/material_costs_repository.dart';
 import '../data/material_entries_repository.dart';
 import '../domain/material_entry.dart';
 
@@ -115,7 +116,9 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
                           _DetailRow(
                             label: 'Material',
                             value: entry.displayLabel,
-                          ),
+                          ),                          if ((profile?.isAdmin ?? false) &&
+                              entry.type == MaterialMovementType.ingreso)
+                            _CostRow(entryId: entry.id),
                           _DetailRow(
                             label: 'Cantidad',
                             value:
@@ -204,6 +207,22 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Costo de compra del ingreso. Solo lo monta el admin: es quien puede leer
+/// `material_costs`.
+class _CostRow extends ConsumerWidget {
+  const _CostRow({required this.entryId});
+  final String entryId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cost = ref.watch(materialCostProvider(entryId)).valueOrNull;
+    return _DetailRow(
+      label: 'Costo de compra',
+      value: cost == null ? 'Sin costo cargado' : formatCop(cost.totalCost),
     );
   }
 }

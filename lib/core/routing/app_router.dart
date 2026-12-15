@@ -34,6 +34,8 @@ import '../../features/hours/presentation/shift_form_screen.dart';
 import '../../features/hours/presentation/shifts_screen.dart';
 import '../../features/hours/presentation/worker_day_screen.dart';
 import '../../features/admin/presentation/material_admin_screen.dart';
+import '../../features/admin/presentation/material_costs_screen.dart';
+import '../../features/admin/presentation/profit_screen.dart';
 import '../../features/admin/presentation/material_notification_settings_screen.dart';
 import '../../features/expenses/data/expenses_repository.dart';
 import '../../features/expenses/domain/expense.dart';
@@ -198,6 +200,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'sales',
                 builder: (_, __) => const SalesListScreen(),
+              ),
+              GoRoute(
+                path: 'profit',
+                builder: (_, __) => const ProfitScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'costs',
+                    builder: (_, __) => const MaterialCostsScreen(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: 'hours',

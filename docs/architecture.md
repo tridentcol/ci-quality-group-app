@@ -213,6 +213,33 @@ antes, el cierre queda guardado y el resumen se reenvía o descarga desde
 "Cierres recientes" (el cierre es inmutable, así que el PDF sale igual).
 Destinatarios en `settings/cash_close_summary`.
 
+## Entrega, caja de una pantalla, clientes y utilidad
+
+- **Entrega (venta → material):** `Sale.delivery` (`pending`/`delivered`) con
+  fecha y hora editables y fotos. Marcarla `delivered` crea, en la misma
+  transacción, una salida de material por ítem (`SaleDeliverySync`); detalle
+  en `docs/data-model.md` → "Sincronización venta → salida de material".
+  Se carga en el formulario de venta o desde el detalle (`DeliveryEditor` /
+  `saveSaleDelivery`), también fuera de la ventana de 24 h.
+- **Caja en una pantalla:** `/cashier/:id` (`SaleProcessScreen`) reúne cobrar,
+  procesar, devolver, cancelar, plazo, pérdida y el historial de abonos
+  (`SalePaymentsPanel`, mismo panel que la ruta histórica `/payments`). Ya no
+  hay paso de "iniciar proceso": `processRequest` y `returnToSales` aceptan
+  `generada`, y `registerPayment` sobre una solicitud abierta la procesa en la
+  misma transacción.
+- **Clientes:** `/sales/clients` (buscador + filtros + orden) y
+  `/sales/clients/:key` (detalle e histórico). Se arma en cliente agrupando
+  todas las ventas por nombre normalizado (`ClientSummary`). El saldo por
+  cobrar solo se muestra a caja y admin.
+- **Utilidad (solo admin):** `/admin/profit`. `ProfitReport` (motor puro,
+  `test/profit_report_test.dart`) calcula ventas procesadas − costo (cantidad ×
+  costo promedio ponderado de los ingresos con costo en `material_costs`) −
+  gastos − pérdidas de cartera, por material, cliente y venta, más las
+  existencias (ingresos − salidas). Lo vendido sin costo cargado se informa
+  aparte (`coverage`) en vez de inflar la utilidad; `/admin/profit/costs` lista
+  los ingresos sin costo para cargarlos. Las comisiones no restan: solo se
+  guarda a quién corresponden, no el valor.
+
 ## Listas maestras
 
 `master_lists/{listId}` + subcolección `items/{itemId}`. El admin las

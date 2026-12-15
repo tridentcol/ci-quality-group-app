@@ -70,6 +70,11 @@ class AdminShell extends ConsumerWidget {
       route: '/expenses',
     ),
     _AdminNavItem(
+      label: 'Utilidad',
+      icon: Icons.trending_up_outlined,
+      route: '/admin/profit',
+    ),
+    _AdminNavItem(
       label: 'Configuración',
       icon: Icons.settings_outlined,
       route: '/admin/settings',
