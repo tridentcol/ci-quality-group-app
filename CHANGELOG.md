@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Unreleased]
+## [1.10.1+26] — 2026-12-15
 
 ### Corregido
 - Costo de compra del ingreso: cuando lo anotaba bodega (sin ser admin) no se guardaba porque la app intentaba leer primero un dato que las reglas no le permiten. Ahora se escribe directo.
@@ -48,7 +48,7 @@ celulares acepten la actualización sobre la versión anterior.
 - Estado de entrega visible en cada venta con etiqueta de texto, y mejoras de
   accesibilidad (lectura de tarjetas, filtros y fotos con lector de pantalla).
 
-## [Unreleased]
+## [1.10.1+26] — 2026-12-15
 
 ## [1.9.1+24] — 2026-11-19
 
