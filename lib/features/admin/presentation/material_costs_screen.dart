@@ -40,6 +40,7 @@ class _MaterialCostsScreenState extends ConsumerState<MaterialCostsScreen> {
             totalCost: value,
             uid: profile.uid,
             name: profile.fullName,
+            asAdmin: true,
           );
     } catch (e) {
       if (mounted) {

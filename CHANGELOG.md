@@ -7,6 +7,12 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Unreleased]
+
+### Corregido
+- Costo de compra del ingreso: cuando lo anotaba bodega (sin ser admin) no se guardaba porque la app intentaba leer primero un dato que las reglas no le permiten. Ahora se escribe directo.
+- Los formularios (inicio de sesión, gasto, usuario, trabajador) ya no muestran errores en rojo antes de salir del campo.
+
 ## [1.10.0+25] — 2026-12-15
 
 ### Agregado

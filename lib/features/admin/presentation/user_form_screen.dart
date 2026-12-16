@@ -188,7 +188,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
         absorbing: _busy,
         child: Form(
           key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode: AutovalidateMode.onUnfocus,
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + keyboardInset),
             children: [

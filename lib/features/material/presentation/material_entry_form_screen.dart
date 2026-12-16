@@ -183,6 +183,7 @@ class _MaterialEntryFormScreenState
       totalCost: cost,
       uid: profile.uid,
       name: profile.fullName,
+      asAdmin: true,
     );
   }
 

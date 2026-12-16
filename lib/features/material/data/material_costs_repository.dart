@@ -20,15 +20,32 @@ class MaterialCostsRepository {
   DocumentReference<Map<String, dynamic>> refFor(String entryId) =>
       _col.doc(entryId);
 
-  /// Crea o reemplaza el costo del ingreso [entryId]. Solo admin puede
-  /// reemplazar uno existente.
+  /// Crea o reemplaza el costo del ingreso [entryId].
+  ///
+  /// Quien opera material solo puede **crear** el costo (las rules no le
+  /// dejan ni leerlo), así que sin [asAdmin] se escribe directo, sin consultar
+  /// si ya existe: una lectura previa fallaba con permission-denied y el costo
+  /// nunca se guardaba. El admin sí lee primero para actualizar en vez de
+  /// pisar quién lo cargó.
   Future<void> setCost({
     required String entryId,
     required num totalCost,
     required String uid,
     required String name,
+    bool asAdmin = false,
   }) async {
     final now = AppClock.now();
+    final cost = MaterialCost(
+      entryId: entryId,
+      totalCost: totalCost,
+      createdBy: uid,
+      createdByName: name,
+      createdAt: now,
+    );
+    if (!asAdmin) {
+      await _col.doc(entryId).set(cost.toMap());
+      return;
+    }
     final existing = await _col.doc(entryId).get();
     if (existing.exists) {
       await _col.doc(entryId).update({
@@ -37,15 +54,7 @@ class MaterialCostsRepository {
       });
       return;
     }
-    await _col.doc(entryId).set(
-          MaterialCost(
-            entryId: entryId,
-            totalCost: totalCost,
-            createdBy: uid,
-            createdByName: name,
-            createdAt: now,
-          ).toMap(),
-        );
+    await _col.doc(entryId).set(cost.toMap());
   }
 
   Future<void> deleteCost(String entryId) => _col.doc(entryId).delete();

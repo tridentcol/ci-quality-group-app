@@ -218,7 +218,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         absorbing: _submitting,
         child: Form(
           key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode: AutovalidateMode.onUnfocus,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [

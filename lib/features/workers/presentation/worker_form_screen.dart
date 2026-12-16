@@ -122,7 +122,7 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen> {
         absorbing: _saving,
         child: Form(
           key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode: AutovalidateMode.onUnfocus,
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + keyboardInset),
             children: [
