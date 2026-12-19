@@ -39,12 +39,13 @@ class DaySummaryPdf {
       await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
     );
     final doc = pw.Document(
-      title: 'Resumen del día ${summary.shift.businessDate}',
+      title: 'Cierre de caja ${summary.shift.businessDate}',
       author: 'CI Quality Group',
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
     );
     doc.addPage(
       pw.MultiPage(
+        maxPages: 200,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.fromLTRB(32, 30, 32, 28),
         build: (_) => _content(summary),
@@ -79,21 +80,23 @@ class DaySummaryPdf {
       gap(14),
       _resultSection(s),
       gap(),
-      _salesSection(s),
+      ..._salesSection(s),
       gap(),
-      _otherPaymentsSection(s),
+      ..._otherPaymentsSection(s),
       gap(),
       _receivedSection(s),
       gap(),
       _cashSection(s),
+      // Página 1: resumen y cuadre. Página 2 en adelante: el detalle. Cortar
+      // en un punto fijo evita que un título quede solo al final de la hoja.
+      pw.NewPage(),
+      ..._expensesSection(s),
       gap(),
-      _expensesSection(s),
-      gap(),
-      _purchasesSection(s),
+      ..._purchasesSection(s),
       gap(),
       _materialSection(s),
       gap(),
-      _activitySection(s),
+      ..._activitySection(s),
     ];
   }
 
@@ -121,7 +124,7 @@ class DaySummaryPdf {
                     ),
                   ),
                   pw.Text(
-                    'Resumen del día',
+                    'Cierre de caja',
                     style: pw.TextStyle(
                       fontSize: 20,
                       color: _ink,
@@ -236,22 +239,44 @@ class DaySummaryPdf {
   // Secciones
   // ---------------------------------------------------------------------
 
+  static pw.Widget _title(String title) => pw.Text(
+        title.toUpperCase(),
+        style: pw.TextStyle(
+          fontSize: 8.5,
+          color: _green,
+          fontWeight: pw.FontWeight.bold,
+          letterSpacing: 0.8,
+        ),
+      );
+
+  /// Sección con una tabla posiblemente larga. Una tabla dentro de una
+  /// columna no se puede partir entre páginas con esta librería (falla con
+  /// días grandes), así que: si es corta (hasta [max] filas) se mantiene
+  /// junta con su título en un solo bloque; si es larga, título y contenido
+  /// van sueltos en la lista de la página y la tabla fluye sola.
+  static List<pw.Widget> _flow(
+    String title,
+    List<pw.Widget> body,
+    int rows, {
+    int max = 14,
+  }) {
+    if (rows <= max) {
+      return [
+        pw.Inseparable(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [_title(title), pw.SizedBox(height: 4), ...body],
+          ),
+        ),
+      ];
+    }
+    return [_title(title), pw.SizedBox(height: 4), ...body];
+  }
+
   static pw.Widget _section(String title, pw.Widget child) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          title.toUpperCase(),
-          style: pw.TextStyle(
-            fontSize: 8.5,
-            color: _green,
-            fontWeight: pw.FontWeight.bold,
-            letterSpacing: 0.8,
-          ),
-        ),
-        pw.SizedBox(height: 4),
-        child,
-      ],
+      children: [_title(title), pw.SizedBox(height: 4), child],
     );
   }
 
@@ -379,12 +404,12 @@ class DaySummaryPdf {
     );
   }
 
-  static pw.Widget _expensesSection(DaySummary s) {
+  static List<pw.Widget> _expensesSection(DaySummary s) {
     if (s.unavailable.contains('expenses')) {
-      return _section('Gastos del día', _empty('No disponible.'));
+      return _flow('Gastos del día', [_empty('No disponible.')], 0);
     }
     if (s.expensesCount == 0) {
-      return _section('Gastos del día', _empty('Sin gastos registrados.'));
+      return _flow('Gastos del día', [_empty('Sin gastos registrados.')], 0);
     }
     final top = s.topExpenses.take(_maxExpenses).toList();
     final hidden = s.topExpenses.length - top.length;
@@ -392,31 +417,29 @@ class DaySummaryPdf {
         .take(4)
         .map((p) => '${p.name} ${formatCop(p.amount)}')
         .join('   ·   ');
-    return _section(
+    return _flow(
       'Gastos del día',
-      pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          _table(
-            headers: const ['Descripción', 'Pagó', 'Monto'],
-            rows: [
-              for (final e in top)
-                [_clip(e.description, 48), e.paidBy, formatCop(e.amount)],
-            ],
-            widths: const [6, 3, 2],
-            total: ['Total', '', formatCop(s.expensesTotal)],
-          ),
-          if (hidden > 0) _more(hidden),
-          if (payers.isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 3),
-              child: pw.Text(
-                'Quién pagó: $payers',
-                style: const pw.TextStyle(fontSize: 8, color: _muted),
-              ),
+      [
+        _table(
+          headers: const ['Descripción', 'Pagó', 'Monto'],
+          rows: [
+            for (final e in top)
+              [_clip(e.description, 48), e.paidBy, formatCop(e.amount)],
+          ],
+          widths: const [6, 3, 2],
+          total: ['Total', '', formatCop(s.expensesTotal)],
+        ),
+        if (hidden > 0) _more(hidden),
+        if (payers.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 3),
+            child: pw.Text(
+              'Quién pagó: $payers',
+              style: const pw.TextStyle(fontSize: 8, color: _muted),
             ),
-        ],
-      ),
+          ),
+      ],
+      top.length,
     );
   }
 
@@ -556,9 +579,9 @@ class DaySummaryPdf {
     );
   }
 
-  static pw.Widget _salesSection(DaySummary s) {
+  static List<pw.Widget> _salesSection(DaySummary s) {
     if (s.unavailable.contains('sales')) {
-      return _section('Ventas de hoy con pago', _empty('No disponible.'));
+      return _flow('Ventas de hoy con pago', [_empty('No disponible.')], 0);
     }
     final notes = <String>[
       if (s.unpaidCount > 0)
@@ -567,11 +590,9 @@ class DaySummaryPdf {
       if (s.canceledCount > 0)
         '${s.canceledCount} ${s.canceledCount == 1 ? 'venta cancelada' : 'ventas canceladas'}, fuera del total.',
     ];
-    return _section(
+    return _flow(
       'Ventas de hoy con pago (total o parcial)',
-      pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
+      [
           if (s.salesToday.isEmpty)
             _empty('Ninguna venta de hoy tuvo pago.')
           else
@@ -617,110 +638,131 @@ class DaySummaryPdf {
                 style: const pw.TextStyle(fontSize: 8, color: _muted),
               ),
             ),
-        ],
-      ),
+      ],
+      s.salesToday.length,
     );
   }
 
-  static pw.Widget _otherPaymentsSection(DaySummary s) {
-    return _section(
-      'Dinero de ventas de otros días (no es venta de hoy)',
-      s.otherPayments.isEmpty
-          ? _empty('No entró dinero de ventas de otros días.')
-          : pw.Container(
-              padding: const pw.EdgeInsets.all(6),
-              decoration: pw.BoxDecoration(
-                color: _amberSoft,
-                borderRadius: pw.BorderRadius.circular(6),
+  static List<pw.Widget> _otherPaymentsSection(DaySummary s) {
+    const title = 'Dinero de ventas de otros días (no es venta de hoy)';
+    if (s.otherPayments.isEmpty) {
+      return _flow(
+        title,
+        [_empty('No entró dinero de ventas de otros días.')],
+        0,
+      );
+    }
+    final table = _table(
+      headers: const ['Tipo', 'Venta', 'Cliente', 'Hora', 'Recibió', 'Monto'],
+      rows: [
+        for (final p in s.otherPayments)
+          [
+            p.kind.label,
+            '${p.consecutive}${p.saleDate == null ? '' : ' (${formatDate(p.saleDate!)})'}',
+            _clip(p.client, 20),
+            formatTime(p.at),
+            _clip(p.receivedBy, 14),
+            formatCop(p.amount),
+          ],
+      ],
+      widths: const [4, 5, 4, 3, 3, 3],
+      leftCols: const {0, 1, 2, 3, 4},
+      total: [
+        'Total de otros días',
+        '',
+        '',
+        '',
+        '',
+        formatCop(s.otherPaymentsTotal),
+      ],
+    );
+    final many = s.otherPayments.length > 14;
+    return _flow(
+      title,
+      [
+        // El fondo ámbar los distingue de lo vendido hoy; en listas largas se
+        // omite porque un contenedor no se puede partir entre páginas.
+        many
+            ? table
+            : pw.Container(
+                padding: const pw.EdgeInsets.all(6),
+                decoration: pw.BoxDecoration(
+                  color: _amberSoft,
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: table,
               ),
-              child: _table(
-                headers: const [
-                  'Tipo',
-                  'Venta',
-                  'Cliente',
-                  'Hora',
-                  'Recibió',
-                  'Monto',
-                ],
-                rows: [
-                  for (final p in s.otherPayments)
-                    [
-                      p.kind.label,
-                      '${p.consecutive}${p.saleDate == null ? '' : ' (${formatDate(p.saleDate!)})'}',
-                      _clip(p.client, 20),
-                      formatTime(p.at),
-                      _clip(p.receivedBy, 14),
-                      formatCop(p.amount),
-                    ],
-                ],
-                widths: const [4, 5, 4, 3, 3, 3],
-                leftCols: const {0, 1, 2, 3, 4},
-                total: [
-                  'Total de otros días',
-                  '',
-                  '',
-                  '',
-                  '',
-                  formatCop(s.otherPaymentsTotal),
-                ],
-              ),
-            ),
+      ],
+      s.otherPayments.length,
     );
   }
 
-  static pw.Widget _purchasesSection(DaySummary s) {
+  static List<pw.Widget> _purchasesSection(DaySummary s) {
     if (s.unavailable.contains('material')) {
-      return _section('Compras de material', _empty('No disponible.'));
+      return _flow('Compras de material', [_empty('No disponible.')], 0);
     }
     if (s.purchases.isEmpty) {
-      return _section(
+      return _flow(
         'Compras de material',
-        _empty('No hubo ingresos de material.'),
+        [_empty('No hubo ingresos de material.')],
+        0,
       );
     }
     final costsHidden = s.unavailable.contains('costs');
-    return _section(
+    return _flow(
       'Compras de material',
-      _table(
-        headers: const ['Ingreso', 'Proveedor', 'Material', 'Cantidad', 'Costo'],
-        rows: [
-          for (final p in s.purchases)
-            [
-              p.consecutive,
-              _clip(p.supplier, 22),
-              _clip(p.material, 18),
-              p.quantity,
-              costsHidden
-                  ? 'No disponible'
-                  : (p.cost == null ? 'Sin costo' : formatCop(p.cost!)),
-            ],
-        ],
-        widths: const [2, 4, 4, 3, 3],
-        leftCols: const {0, 1, 2},
-        total: costsHidden
-            ? null
-            : ['Total', '', '', '', formatCop(s.purchasesTotal)],
-      ),
+      [
+        _table(
+          headers: const [
+            'Ingreso',
+            'Proveedor',
+            'Material',
+            'Cantidad',
+            'Costo',
+          ],
+          rows: [
+            for (final p in s.purchases)
+              [
+                p.consecutive,
+                _clip(p.supplier, 22),
+                _clip(p.material, 18),
+                p.quantity,
+                costsHidden
+                    ? 'No disponible'
+                    : (p.cost == null ? 'Sin costo' : formatCop(p.cost!)),
+              ],
+          ],
+          widths: const [2, 4, 4, 3, 3],
+          leftCols: const {0, 1, 2},
+          total: costsHidden
+              ? null
+              : ['Total', '', '', '', formatCop(s.purchasesTotal)],
+        ),
+      ],
+      s.purchases.length,
     );
   }
 
-  static pw.Widget _activitySection(DaySummary s) {
-    return _section(
+  static List<pw.Widget> _activitySection(DaySummary s) {
+    return _flow(
       'Actividad del día: qué se hizo, quién y a qué hora',
-      _table(
-        headers: const ['Hora', 'Qué pasó', 'Detalle', 'Quién'],
-        rows: [
-          for (final e in s.activity)
-            [
-              formatTime(e.at),
-              _clip(e.title, 44),
-              _clip(e.detail, 34),
-              _clip(e.actor, 16),
-            ],
-        ],
-        widths: const [3, 7, 5, 3],
-        leftCols: const {0, 1, 2, 3},
-      ),
+      [
+        _table(
+          headers: const ['Hora', 'Qué pasó', 'Detalle', 'Quién'],
+          rows: [
+            for (final e in s.activity)
+              [
+                formatTime(e.at),
+                _clip(e.title, 54),
+                _clip(e.detail, 36),
+                _clip(e.actor, 24),
+              ],
+          ],
+          widths: const [3, 8, 5, 4],
+          leftCols: const {0, 1, 2, 3},
+        ),
+      ],
+      s.activity.length,
     );
   }
 

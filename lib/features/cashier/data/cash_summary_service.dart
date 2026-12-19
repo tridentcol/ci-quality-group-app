@@ -243,7 +243,7 @@ class CashSummaryService {
       await _firestore.collection(FirestorePaths.mail).add({
         'to': to,
         'message': {
-          'subject': 'Resumen del día ${_dayLabel(shift)} — CI Quality Group',
+          'subject': 'Cierre de caja ${_dayLabel(shift)} — CI Quality Group',
           'html': _html(summary, attached: attach),
           if (attach)
             'attachments': [
@@ -380,7 +380,7 @@ class CashSummaryService {
 
     final closedBy = shift.closedByName;
     return '<div style="font-family:Arial,sans-serif;max-width:560px;color:#1a1a1a">'
-        '<h2 style="margin:0 0 4px;color:#1F5128">Resumen del día '
+        '<h2 style="margin:0 0 4px;color:#1F5128">Cierre de caja '
         '${_esc.convert(_dayLabel(shift))}</h2>'
         '<p style="margin:0 0 14px;color:#666;font-size:13px">CI Quality Group'
         '${closedBy == null ? '' : ' · caja cerrada por ${_esc.convert(closedBy)}'}'
