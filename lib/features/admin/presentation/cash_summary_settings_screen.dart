@@ -185,12 +185,13 @@ class _CashSummarySettingsScreenState
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'Al cerrar la caja, la app arma un PDF de una página con '
-                    'lo vendido en el día, a quién se le entregó el dinero, '
-                    'el cuadre de caja, los gastos y los ingresos y salidas '
-                    'de material, y lo envía por correo a estas direcciones. '
-                    'El resumen de cada cierre también se puede descargar o '
-                    'reenviar desde "Cierres recientes".',
+                    'Al cerrar la caja, la app arma el informe del día en PDF: el '
+                    'resultado (vendido, gastos y compras), las ventas con '
+                    'pago, el dinero de ventas de otros días, el cuadre, los '
+                    'gastos, el material y la actividad con quién y a qué '
+                    'hora. Lo envía por correo a estas direcciones. El '
+                    'informe de cada cierre también se puede descargar o '
+                    'reenviar desde el "Historial de cierres".',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),

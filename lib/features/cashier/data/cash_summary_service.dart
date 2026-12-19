@@ -105,6 +105,12 @@ class CashSummaryService {
         .where('registeredAt', isLessThanOrEqualTo: _ts(closedAt))
         .get();
     final payments = paymentsSnap.docs.map(SalePayment.fromSnapshot).toList();
+    // El abono vive en `sales/{saleId}/payments/{id}`: de ahí sale la venta.
+    final saleIdByPayment = {
+      for (final d in paymentsSnap.docs)
+        if (d.reference.parent.parent != null)
+          d.id: d.reference.parent.parent!.id,
+    };
 
     final unavailable = <String>{};
     Future<List<T>> section<T>(
@@ -141,24 +147,69 @@ class CashSummaryService {
       MaterialEntry.fromSnapshot,
     );
 
+    // Ventas de otros días que recibieron dinero en la ventana del cierre.
+    final dayIds = {for (final s in sales) s.id};
+    final otherSales = <String, Sale>{};
+    final missing = {
+      for (final id in saleIdByPayment.values)
+        if (!dayIds.contains(id)) id,
+    };
+    await Future.wait([
+      for (final id in missing)
+        _firestore
+            .collection(FirestorePaths.sales)
+            .doc(id)
+            .get()
+            .then((snap) {
+          if (snap.exists) otherSales[id] = Sale.fromSnapshot(snap);
+        }).catchError((_) {}),
+    ]);
+
+    // Costos de compra: solo los lee la gerencia. Sin permiso, el resultado
+    // del día queda como "No disponible" en vez de calcularse sin costos.
+    Map<String, num>? costs;
+    final ingresoIds = [
+      for (final m in material)
+        if (m.type == MaterialMovementType.ingreso) m.id,
+    ];
+    if (ingresoIds.isEmpty) {
+      costs = <String, num>{};
+    } else {
+      try {
+        final snap = await _firestore
+            .collection(FirestorePaths.materialCosts)
+            .get();
+        costs = {
+          for (final d in snap.docs)
+            if (ingresoIds.contains(d.id))
+              d.id: (d.data()['totalCost'] as num?) ?? 0,
+        };
+      } catch (_) {
+        costs = null;
+      }
+    }
+
     return DaySummary.compute(
       shift: shift,
       sales: sales,
       payments: payments,
+      saleIdByPayment: saleIdByPayment,
+      otherSales: otherSales,
       expenses: expenses,
       material: material,
+      costs: costs,
       unavailable: unavailable,
     );
   }
 
-  /// PDF de una página del resumen del cierre [shift].
+  /// Informe en PDF del cierre [shift].
   Future<Uint8List> buildPdf(CashShift shift) async {
     final summary = await build(shift);
     return DaySummaryPdf.build(summary, generatedAt: AppClock.now());
   }
 
   static String filenameFor(CashShift shift) =>
-      'Resumen_${shift.businessDate}.pdf';
+      'Cierre_de_caja_${shift.businessDate}.pdf';
 
   /// Genera el PDF del cierre [shift] y lo encola por correo a los
   /// destinatarios configurados, dejando el resultado en
@@ -275,19 +326,14 @@ class CashSummaryService {
         '</td><td style="padding:4px 0;text-align:right;'
         '${strong ? 'font-weight:700;' : ''}">${_esc.convert(value)}</td></tr>';
 
-    String qty(Map<String, num> byUnit) => byUnit.isEmpty
-        ? '—'
-        : byUnit.entries
-            .map((e) => '${formatQuantity(e.value)} ${e.key.toLowerCase()}')
-            .join(' · ');
-
     final shift = s.shift;
+    final result = s.result;
     final rows = StringBuffer()
       ..write(row(
-        'Vendido en el día',
+        'Vendido hoy (con pago)',
         s.unavailable.contains('sales')
             ? 'No disponible'
-            : '${formatCop(s.salesTotal)} (${s.salesCount} ventas)',
+            : '${formatCop(s.salesTotal)} (${s.salesToday.length} ventas)',
         strong: true,
       ),)
       ..write(row(
@@ -295,6 +341,12 @@ class CashSummaryService {
         '${formatCop(s.totalReceived)} (efectivo ${formatCop(s.cashReceived)}'
             ' · transferencias ${formatCop(s.transferReceived)})',
       ),);
+    if (s.otherPayments.isNotEmpty) {
+      rows.write(row(
+        '   · De ventas de otros días',
+        '${formatCop(s.otherPaymentsTotal)} (${s.otherPayments.length} abonos)',
+      ),);
+    }
     for (final r in s.byReceiver.take(6)) {
       rows.write(row('   · Recibió ${r.name}', formatCop(r.total)));
     }
@@ -315,16 +367,15 @@ class CashSummaryService {
             : '${formatCop(s.expensesTotal)} (${s.expensesCount})',
       ),)
       ..write(row(
-        'Material que ingresó',
-        s.unavailable.contains('material')
+        'Compras de material',
+        s.unavailable.contains('costs')
             ? 'No disponible'
-            : '${s.materialIn.count} mov. · ${qty(s.materialIn.quantityByUnit)}',
+            : '${formatCop(s.purchasesTotal)} (${s.purchases.length})',
       ),)
       ..write(row(
-        'Material que salió',
-        s.unavailable.contains('material')
-            ? 'No disponible'
-            : '${s.materialOut.count} mov. · ${qty(s.materialOut.quantityByUnit)}',
+        'Resultado del día',
+        result == null ? 'No disponible' : formatCop(result),
+        strong: true,
       ),);
 
     final closedBy = shift.closedByName;

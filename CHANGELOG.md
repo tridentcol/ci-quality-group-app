@@ -7,6 +7,17 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Unreleased]
+
+### Agregado
+- **Cierre de caja con detalle.** Cada cierre del historial abre su detalle: resultado del día (vendido − gastos − compras de material), ventas con pago, dinero de ventas de otros días (abono de venta anterior / abono de deuda) en un bloque aparte, cuadre, gastos, material y la actividad completa con quién y a qué hora.
+- **Informe en PDF detallado** (varias páginas) con esas mismas secciones; se descarga desde el detalle o el historial y se envía por correo.
+- **Historial de cierres con buscador y filtros** (fecha, persona, nota, cuadre y rango de fechas).
+- **Hora de la venta** bajo la fecha en las listas de ventas y de caja, tomada al registrarla en horario de Colombia.
+
+### Cambiado
+- En el cierre solo cuentan las ventas del día con pago total o parcial; las sin pago se informan aparte.
+
 ## [1.10.1+26] — 2026-12-15
 
 ### Corregido

@@ -40,11 +40,17 @@ Sale fixtureSale(
   String id,
   num total, {
   SaleState state = SaleState.procesada,
+  num paid = 0,
+  DateTime? date,
+  DateTime? creditDue,
 }) =>
     Sale(
       id: id,
       consecutive: 'CQG-$id',
-      date: _day,
+      date: date ?? _day,
+      paidAmount: paid,
+      outstandingBalance: total - paid,
+      creditDueDate: creditDue,
       documentType: 'Cédula',
       documentNumber: '123',
       providerName: 'Cliente $id',

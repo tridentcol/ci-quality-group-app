@@ -81,7 +81,7 @@ class CashShiftRepository {
 
   /// Cierres ya cerrados, más recientes primero. Filtramos por `status` en
   /// memoria para no requerir un índice compuesto `status + businessDate`.
-  Stream<List<CashShift>> watchClosedShifts({int limit = 50}) {
+  Stream<List<CashShift>> watchClosedShifts({int limit = 150}) {
     return _shiftsCol
         .orderBy('businessDate', descending: true)
         .limit(limit)

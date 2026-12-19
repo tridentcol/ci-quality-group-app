@@ -12,6 +12,7 @@ import '../../../core/utils/time_picker.dart';
 import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hub_button.dart';
+import '../../../shared/widgets/search_filter_header.dart';
 import '../../admin/presentation/admin_shell.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/app_user.dart';
@@ -20,6 +21,7 @@ import '../data/cash_summary_service.dart';
 import '../domain/cash_register.dart';
 import '../domain/cash_register_config.dart';
 import '../domain/cash_shift.dart';
+import 'cash_close_detail_screen.dart';
 
 /// Pantalla de cierre de caja. Una sola pantalla con un estado claro
 /// (abierta / cerrada) y una acción primaria. El arqueo se hace en un
@@ -256,7 +258,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
                   ),
                 ],
                 const SizedBox(height: 24),
-                const _SectionLabel('Cierres recientes'),
+                const _SectionLabel('Historial de cierres'),
                 const SizedBox(height: 8),
                 closedAsync.when(
                   loading: () => const Padding(
@@ -276,7 +278,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
                           message:
                               'Cada vez que cierres la caja, el resumen aparecerá aquí.',
                         )
-                      : _ClosedList(shifts: shifts),
+                      : _ClosedHistory(shifts: shifts),
                 ),
               ],
             ),
@@ -569,21 +571,138 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _ClosedList extends StatelessWidget {
-  const _ClosedList({required this.shifts});
+enum _BalanceFilter { all, balanced, withDifferences }
+
+/// Historial de cierres con el mismo buscador y filtros que el resto de
+/// listas: se busca por fecha, quién abrió o cerró y notas; se filtra por
+/// cuadre y por rango de fechas. Lo más reciente va arriba.
+class _ClosedHistory extends StatefulWidget {
+  const _ClosedHistory({required this.shifts});
   final List<CashShift> shifts;
 
   @override
+  State<_ClosedHistory> createState() => _ClosedHistoryState();
+}
+
+class _ClosedHistoryState extends State<_ClosedHistory> {
+  String _query = '';
+  _BalanceFilter _balance = _BalanceFilter.all;
+  DateTimeRange? _range;
+
+  bool _matches(CashShift s) {
+    switch (_balance) {
+      case _BalanceFilter.balanced:
+        if (!s.balances) return false;
+      case _BalanceFilter.withDifferences:
+        if (s.balances) return false;
+      case _BalanceFilter.all:
+        break;
+    }
+    final day = DateTime.tryParse(s.businessDate);
+    final range = _range;
+    if (range != null && day != null) {
+      if (day.isBefore(startOfDay(range.start)) ||
+          day.isAfter(endOfDay(range.end))) {
+        return false;
+      }
+    }
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final haystack = [
+      s.businessDate,
+      if (day != null) formatDate(day),
+      s.openedByName,
+      s.closedByName ?? '',
+      s.note ?? '',
+      s.cashDiscrepancyReason ?? '',
+      s.transferDiscrepancyReason ?? '',
+    ].join(' ').toLowerCase();
+    return q.split(RegExp(r'\s+')).every(haystack.contains);
+  }
+
+  Future<void> _pickRange() async {
+    final now = AppClock.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: endOfDay(now),
+      initialDateRange: _range,
+      helpText: 'Rango de fechas del cierre',
+      saveText: 'Aplicar',
+    );
+    if (picked != null) setState(() => _range = picked);
+  }
+
+  void _clear() => setState(() {
+        _query = '';
+        _balance = _BalanceFilter.all;
+        _range = null;
+      });
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Column(
-        children: [
-          for (var i = 0; i < shifts.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            _ClosedTile(shift: shifts[i]),
-          ],
-        ],
-      ),
+    final filtered = widget.shifts.where(_matches).toList();
+    final withDiff = filtered.where((s) => !s.balances).length;
+    final range = _range;
+    final active = [
+      if (range != null)
+        ActiveFilter(
+          label: '${formatDate(range.start)} – ${formatDate(range.end)}',
+          onRemove: () => setState(() => _range = null),
+        ),
+    ];
+    final hasFilters = active.isNotEmpty ||
+        _balance != _BalanceFilter.all ||
+        _query.isNotEmpty;
+    Widget chip(String label, _BalanceFilter value) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: _balance == value,
+            onSelected: (_) => setState(() => _balance = value),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SearchFilterHeader(
+          hint: 'Buscar por fecha, persona o nota…',
+          query: _query,
+          onQueryChanged: (v) => setState(() => _query = v),
+          onOpenFilters: _pickRange,
+          activeCount: active.length,
+          active: active,
+          onClearAll: hasFilters ? _clear : null,
+          quick: Wrap(
+            children: [
+              chip('Todos', _BalanceFilter.all),
+              chip('Cuadran', _BalanceFilter.balanced),
+              chip('Con diferencias', _BalanceFilter.withDifferences),
+            ],
+          ),
+          summary: '${filtered.length} '
+              '${filtered.length == 1 ? 'cierre' : 'cierres'}'
+              '${withDiff > 0 ? ' · $withDiff con diferencias' : ''}',
+        ),
+        const SizedBox(height: 8),
+        if (filtered.isEmpty)
+          const EmptyState(
+            icon: Icons.search_off_outlined,
+            title: 'Ningún cierre coincide',
+            message: 'Prueba con otra búsqueda o quita los filtros.',
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < filtered.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _ClosedTile(shift: filtered[i]),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -669,6 +788,11 @@ class _ClosedTile extends ConsumerWidget {
     final sent = record?.wasSent ?? false;
     final failed = record != null && !record.wasSent;
     return ListTile(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CashCloseDetailScreen(shift: shift),
+        ),
+      ),
       leading: CircleAvatar(
         radius: 18,
         backgroundColor: accent.withValues(alpha: 0.15),
@@ -727,7 +851,7 @@ class _ClosedTile extends ConsumerWidget {
       ),
       isThreeLine: true,
       trailing: PopupMenuButton<_SummaryAction>(
-        tooltip: 'Resumen del día',
+        tooltip: 'Informe del día',
         icon: const Icon(Icons.picture_as_pdf_outlined),
         onSelected: (a) => switch (a) {
           _SummaryAction.download => _download(context, ref),
@@ -736,7 +860,7 @@ class _ClosedTile extends ConsumerWidget {
         itemBuilder: (_) => [
           const PopupMenuItem(
             value: _SummaryAction.download,
-            child: Text('Descargar PDF'),
+            child: Text('Descargar informe PDF'),
           ),
           PopupMenuItem(
             value: _SummaryAction.send,

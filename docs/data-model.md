@@ -678,7 +678,8 @@ Reglas:
 
 Al cerrar, la app arma el **resumen del día** (`DaySummary`) y lo envía en
 PDF: dinero recibido en la ventana del cierre `(periodStart, closedAt]`
-(con desglose por quién lo recibió y por banco), y ventas, gastos y
+(con desglose por quién lo recibió y por banco, separando el de ventas del
+día del de ventas de otros días), y ventas con pago, gastos, compras y
 material del `businessDate`. Ver `docs/architecture.md`.
 
 ## Índices compuestos

@@ -199,19 +199,35 @@ Ver `docs/workflows.md` → "Agregar un campo core a Sale".
 Al cerrar la caja (`CashCloseScreen._onClose`), `CashSummaryService`:
 
 1. Lee los datos: abonos de la ventana del cierre `(periodStart, closedAt]`
-   y ventas, gastos y material del `businessDate`. Una sección que no se
-   pueda leer queda como "No disponible" en vez de mostrar ceros.
-2. `DaySummary.compute` (puro, con tests) arma el resumen; `DaySummaryPdf`
-   lo dibuja en **una página** (listas recortadas a unas pocas filas) con
-   Roboto embebida (`assets/fonts`), para que tildes y ñ salgan bien.
+   (de cada abono saca su venta, `sales/{id}/payments`), y ventas, gastos y
+   material del `businessDate`, más los costos de compra
+   (`material_costs`, solo admin). Una sección que no se pueda leer queda
+   como "No disponible" en vez de mostrar ceros.
+2. `DaySummary.compute` (puro, con tests) arma el resumen con estas reglas:
+   - En **ventas** solo cuentan las del día con pago total o parcial; las
+     sin pago se informan aparte y no suman.
+   - El dinero de **ventas de otros días** (abono de venta anterior, abono
+     de deuda si la venta tiene plazo, o de venta posterior) va aparte, no
+     es "vendido de hoy" y no entra al resultado.
+   - **Resultado** = vendido (con pago) − gastos − compras de material
+     (costos). Sin permiso para ver costos queda "No disponible".
+   - Incluye la **actividad del día** (qué, quién, hora).
+
+   `DaySummaryPdf` lo dibuja como informe de varias páginas con Roboto
+   embebida (`assets/fonts`), para que tildes y ñ salgan bien.
 3. Encola un doc en `mail` (extensión `firestore-send-email`) con el PDF
    en base64 como adjunto y las cifras clave en el HTML, y deja el
    resultado en `cash_summaries/{shiftId}`.
 
 Corre en el cliente (no hay Cloud Functions). Si falla o la app se cierra
 antes, el cierre queda guardado y el resumen se reenvía o descarga desde
-"Cierres recientes" (el cierre es inmutable, así que el PDF sale igual).
+"Historial de cierres" (el cierre es inmutable, así que el PDF sale igual).
 Destinatarios en `settings/cash_close_summary`.
+
+El **historial de cierres** (en `CashCloseScreen`) usa `SearchFilterHeader`
+(búsqueda por fecha, persona o nota; chips Todos/Cuadran/Con diferencias;
+rango de fechas). Cada cierre abre `CashCloseDetailScreen`, que muestra el
+mismo `DaySummary` con todo el detalle y permite descargar el PDF.
 
 ## Entrega, caja de una pantalla, clientes y utilidad
 
