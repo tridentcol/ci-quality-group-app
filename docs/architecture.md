@@ -194,9 +194,12 @@ Ver `docs/workflows.md` → "Agregar un campo core a Sale".
 - Menú `/home` (`HomeHubScreen`) para quien tiene varios módulos; cada
   módulo muestra un `HubButton` para volver.
 
-## Resumen del día (cierre de caja)
+## Informe del día (cierre de caja)
 
-Al cerrar la caja (`CashCloseScreen._onClose`), `CashSummaryService`:
+El cierre vive como la pestaña **Cierre** de la pantalla de Caja
+(`CashierHomeScreen` → `CashClosePanel`). Quien tiene el módulo de cierre
+pero no el de caja lo ve como pantalla propia en `/cashier/cierre`
+(`CashCloseScreen`). Al pedir el informe de un cierre, `CashSummaryService`:
 
 1. Lee los datos: abonos de la ventana del cierre `(periodStart, closedAt]`
    (de cada abono saca su venta, `sales/{id}/payments`), y ventas, gastos y
@@ -212,19 +215,15 @@ Al cerrar la caja (`CashCloseScreen._onClose`), `CashSummaryService`:
    - **Resultado** = vendido (con pago) − gastos − compras de material
      (costos). Sin permiso para ver costos queda "No disponible".
    - Incluye la **actividad del día** (qué, quién, hora).
+3. `DaySummaryPdf` lo dibuja como informe de varias páginas con Roboto
+   embebida (`assets/fonts`), para que tildes y ñ salgan bien, y
+   `XlsxExportService.deliverPdf` lo descarga o comparte.
 
-   `DaySummaryPdf` lo dibuja como informe de varias páginas con Roboto
-   embebida (`assets/fonts`), para que tildes y ñ salgan bien.
-3. Encola un doc en `mail` (extensión `firestore-send-email`) con el PDF
-   en base64 como adjunto y las cifras clave en el HTML, y deja el
-   resultado en `cash_summaries/{shiftId}`.
+**No se envía por correo**: solo se descarga, desde el detalle del cierre o
+desde el historial. Corre en el cliente (no hay Cloud Functions) y el cierre
+es inmutable, así que el PDF sale igual cada vez.
 
-Corre en el cliente (no hay Cloud Functions). Si falla o la app se cierra
-antes, el cierre queda guardado y el resumen se reenvía o descarga desde
-"Historial de cierres" (el cierre es inmutable, así que el PDF sale igual).
-Destinatarios en `settings/cash_close_summary`.
-
-El **historial de cierres** (en `CashCloseScreen`) usa `SearchFilterHeader`
+El **historial de cierres** (en `CashClosePanel`) usa `SearchFilterHeader`
 (búsqueda por fecha, persona o nota; chips Todos/Cuadran/Con diferencias;
 rango de fechas). Cada cierre abre `CashCloseDetailScreen`, que muestra el
 mismo `DaySummary` con todo el detalle y permite descargar el PDF.

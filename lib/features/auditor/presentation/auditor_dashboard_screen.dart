@@ -45,6 +45,9 @@ class AuditorDashboardScreen extends ConsumerStatefulWidget {
 
 class _AuditorDashboardScreenState
     extends ConsumerState<AuditorDashboardScreen> {
+  /// "Resumen" (KPIs y tendencia) o "Ventas" (la lista), una a la vez.
+  bool _showSales = false;
+
   late DateTime _start;
   late DateTime _end;
 
@@ -153,101 +156,118 @@ class _AuditorDashboardScreenState
           return ListView(
             padding: const EdgeInsets.fromLTRB(0, 0, 0, 32),
             children: [
-                    HeroBanner(
-                      title: '${filter.fieldLabel}: ${filter.value} · '
-                          '${formatDate(_start)} – ${formatDate(_end)}',
-                      primaryValue: formatCop(total),
-                      secondary:
-                          '$count venta${count == 1 ? '' : 's'} en el rango',
-                      icon: Icons.show_chart,
-                    ),
-                    RangeFilterBar(
-                      start: _start,
-                      end: _end,
-                      onChanged: (r) => setState(() {
-                        _start = r.start;
-                        _end = r.end;
-                      }),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: KpiRow(
-                        cards: [
+              HeroBanner(
+                title: '${filter.fieldLabel}: ${filter.value} · '
+                    '${formatDate(_start)} – ${formatDate(_end)}',
+                primaryValue: formatCop(total),
+                secondary: '$count venta${count == 1 ? '' : 's'} en el rango',
+                icon: Icons.show_chart,
+              ),
+              RangeFilterBar(
+                start: _start,
+                end: _end,
+                onChanged: (r) => setState(() {
+                  _start = r.start;
+                  _end = r.end;
+                }),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.bar_chart_outlined),
+                        label: Text('Resumen'),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.receipt_long_outlined),
+                        label: Text('Ventas'),
+                      ),
+                    ],
+                    selected: {_showSales},
+                    onSelectionChanged: (v) =>
+                        setState(() => _showSales = v.first),
+                  ),
+                ),
+              ),
+              if (!_showSales) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: KpiRow(
+                    cards: [
+                      KpiCard(
+                        label: 'Total facturado',
+                        value: formatCop(total),
+                        icon: Icons.attach_money_outlined,
+                      ),
+                      KpiCard(
+                        label: 'Ventas',
+                        value: '$count',
+                        subtitle: 'en el rango',
+                        icon: Icons.receipt_long_outlined,
+                      ),
+                      KpiCard(
+                        label: 'Ticket promedio',
+                        value: formatCop(avgTicket),
+                        icon: Icons.trending_up_outlined,
+                      ),
+                    ],
+                  ),
+                ),
+                if (qtyByUnit.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: KpiRow(
+                      cards: [
+                        for (final entry in qtyByUnit.entries)
                           KpiCard(
-                            label: 'Total facturado',
-                            value: formatCop(total),
-                            icon: Icons.attach_money_outlined,
+                            label: 'Cantidad · ${entry.key}',
+                            value: _formatQuantity(entry.value),
+                            icon: Icons.scale_outlined,
                           ),
-                          KpiCard(
-                            label: 'Ventas',
-                            value: '$count',
-                            subtitle: 'en el rango',
-                            icon: Icons.receipt_long_outlined,
-                          ),
-                          KpiCard(
-                            label: 'Ticket promedio',
-                            value: formatCop(avgTicket),
-                            icon: Icons.trending_up_outlined,
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
-                    if (qtyByUnit.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: KpiRow(
-                          cards: [
-                            for (final entry in qtyByUnit.entries)
-                              KpiCard(
-                                label: 'Cantidad · ${entry.key}',
-                                value: _formatQuantity(entry.value),
-                                icon: Icons.scale_outlined,
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (allTimeBest != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: KpiCard(
-                          label: 'Mejor día (histórico)',
-                          value: formatCop(allTimeBest.total),
-                          subtitle: formatDate(allTimeBest.day),
-                          icon: Icons.emoji_events_outlined,
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: _DailyTrendCard(daily: daily),
+                  ),
+                if (allTimeBest != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: KpiCard(
+                      label: 'Mejor día (histórico)',
+                      value: formatCop(allTimeBest.total),
+                      subtitle: formatDate(allTimeBest.day),
+                      icon: Icons.emoji_events_outlined,
                     ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: Text(
-                        'Ventas del rango',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                  ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: _DailyTrendCard(daily: daily),
+                ),
+              ] else ...[
+                if (inRange.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Sin ventas en el rango',
+                      message: 'Cambia el rango de fechas para ver más datos.',
                     ),
-                    if (inRange.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: EmptyState(
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Sin ventas en el rango',
-                          message:
-                              'Cambia el rango de fechas para ver más datos.',
-                        ),
-                      )
-                    else
-                      ...inRange.map(
-                        (s) => Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                          child: _AuditorSaleRow(sale: s),
-                        ),
-                      ),
-                  ],
-                );
+                  )
+                else
+                  ...inRange.map(
+                    (s) => Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: _AuditorSaleRow(sale: s),
+                    ),
+                  ),
+              ],
+            ],
+          );
         },
       ),
     );
@@ -334,8 +354,7 @@ class _DailyTrendCard extends StatelessWidget {
     final maxY = spots.map((s) => s.y).fold<double>(0, (a, b) => a > b ? a : b);
     final niceMaxY = maxY == 0 ? 1.0 : maxY * 1.15;
     final dayFmt = DateFormat('d MMM', 'es_CO');
-    final labelInterval =
-        (daily.length / 5).clamp(1, 10).toDouble();
+    final labelInterval = (daily.length / 5).clamp(1, 10).toDouble();
 
     return Card(
       child: Padding(
@@ -440,8 +459,7 @@ class _AuditorSaleRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: Container(
           width: 44,
           height: 44,

@@ -13,9 +13,7 @@ import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/search_filter_header.dart';
-import '../../admin/presentation/admin_shell.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../auth/domain/app_user.dart';
 import '../data/cash_shift_repository.dart';
 import '../data/cash_summary_service.dart';
 import '../domain/cash_register.dart';
@@ -23,23 +21,46 @@ import '../domain/cash_register_config.dart';
 import '../domain/cash_shift.dart';
 import 'cash_close_detail_screen.dart';
 
-/// Pantalla de cierre de caja. Una sola pantalla con un estado claro
-/// (abierta / cerrada) y una acción primaria. El arqueo se hace en un
+/// Cierre de caja como pantalla propia. Solo la usa quien tiene el módulo de
+/// cierre pero no el de caja; quien tiene caja lo ve como la pestaña "Cierre"
+/// de su pantalla (ver `CashierHomeScreen`).
+class CashCloseScreen extends StatelessWidget {
+  const CashCloseScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: Navigator.canPop(context) ? const BackButton() : null,
+        title: const Text('Cierre de caja'),
+        actions: const [HubButton()],
+      ),
+      body: const CashClosePanel(),
+    );
+  }
+}
+
+/// Contenido del cierre de caja: un estado claro (abierta / cerrada), una
+/// acción primaria y el historial de cierres. El arqueo se hace en un
 /// bottom sheet guiado: contar efectivo, confirmar transferencias, razón
 /// solo si algo no cuadra, retiro opcional.
 ///
 /// La ventana del dinero es contigua (`periodStart` = cierre anterior), así
 /// que nada se pierde aunque se cierre temprano o tarde. La "hora de cierre"
 /// es solo un recordatorio configurable por admin.
-class CashCloseScreen extends ConsumerStatefulWidget {
-  const CashCloseScreen({super.key});
+class CashClosePanel extends ConsumerStatefulWidget {
+  const CashClosePanel({super.key});
 
   @override
-  ConsumerState<CashCloseScreen> createState() => _CashCloseScreenState();
+  ConsumerState<CashClosePanel> createState() => _CashClosePanelState();
 }
 
-class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
+class _CashClosePanelState extends ConsumerState<CashClosePanel> {
   bool _busy = false;
+
+  /// Dos vistas para no apilar el estado de hoy con el historial: "Hoy" abre
+  /// con lo esencial sin scroll, "Historial" abre directo en el buscador.
+  bool _showHistory = false;
   Timer? _tick;
 
   @override
@@ -82,7 +103,8 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir la caja: ${friendlyError(e)}')),
+        SnackBar(
+            content: Text('No se pudo abrir la caja: ${friendlyError(e)}'),),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -126,12 +148,11 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
         SnackBar(
           content: Text(
             closed.balances
-                ? 'Caja cerrada. Todo cuadra.'
-                : 'Caja cerrada con diferencias registradas.',
+                ? 'Caja cerrada. Todo cuadra. El informe está en el historial.'
+                : 'Caja cerrada con diferencias. El informe está en el historial.',
           ),
         ),
       );
-      await _sendSummary(closed, actor);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -141,41 +162,6 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
       );
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// Genera y envía por correo el resumen PDF del cierre recién hecho. El
-  /// cierre ya quedó guardado: si esto falla, solo se avisa y el resumen se
-  /// puede reenviar desde "Cierres recientes".
-  Future<void> _sendSummary(CashShift closed, AppUser actor) async {
-    try {
-      final result =
-          await ref.read(cashSummaryServiceProvider).sendForShift(closed, actor);
-      if (!mounted) return;
-      final message = switch (result.outcome) {
-        CashSummaryOutcome.sent =>
-          'Resumen enviado a ${result.to.join(', ')}.'
-              '${result.attached ? '' : ' (sin PDF adjunto por su tamaño)'}',
-        CashSummaryOutcome.notConfigured =>
-          'No se envió el resumen: no hay destinatarios configurados. El '
-              'administrador los define en Configuración › Resumen del cierre.',
-      };
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'La caja quedó cerrada, pero el resumen no se pudo enviar: '
-              '${friendlyError(e)} Puedes reenviarlo desde "Cierres recientes".',
-            ),
-            duration: const Duration(seconds: 8),
-          ),
-        );
     }
   }
 
@@ -210,81 +196,105 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
     final registerAsync = ref.watch(cashRegisterProvider);
     final configAsync = ref.watch(cashRegisterConfigProvider);
     final closedAsync = ref.watch(closedCashShiftsProvider);
-    final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.isAdmin ?? false,
-    ),);
+    final isAdmin = ref.watch(
+      currentProfileProvider.select(
+        (a) => a.valueOrNull?.isAdmin ?? false,
+      ),
+    );
 
-    return Scaffold(
-      drawer: adminDrawerOrNull(context, '/admin/settings/cierre'),
-      appBar: AppBar(
-        leading: Navigator.canPop(context) ? const BackButton() : null,
-        title: const Text('Cierre de caja'),
-        actions: const [HubButton()],
-      ),
-      body: registerAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Error: ${friendlyError(e)}'),
-          ),
+    return registerAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Error: ${friendlyError(e)}'),
         ),
-        data: (register) {
-          final config =
-              configAsync.valueOrNull ?? const CashRegisterConfig.defaults();
-          return AbsorbPointer(
-            absorbing: _busy,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                _StatusCard(register: register, config: config),
-                const SizedBox(height: 16),
-                if (register.isOpen)
-                  _LiveExpectedCard(register: register)
-                else
-                  const SizedBox.shrink(),
-                if (register.isOpen) const SizedBox(height: 16),
-                _PrimaryAction(
-                  register: register,
-                  busy: _busy,
-                  onOpen: () => _onOpen(register),
-                  onClose: () => _onClose(register),
-                ),
-                if (isAdmin) ...[
-                  const SizedBox(height: 16),
-                  _ClosingTimeCard(
-                    config: config,
-                    onEdit: () => _onEditClosingTime(config),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                const _SectionLabel('Historial de cierres'),
-                const SizedBox(height: 8),
-                closedAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (e, _) => Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'No se pudo cargar el historial: ${friendlyError(e)}',
-                    ),
-                  ),
-                  data: (shifts) => shifts.isEmpty
-                      ? const EmptyState(
-                          icon: Icons.point_of_sale_outlined,
-                          title: 'Sin cierres registrados',
-                          message:
-                              'Cada vez que cierres la caja, el resumen aparecerá aquí.',
-                        )
-                      : _ClosedHistory(shifts: shifts),
-                ),
-              ],
-            ),
-          );
-        },
       ),
+      data: (register) {
+        final config =
+            configAsync.valueOrNull ?? const CashRegisterConfig.defaults();
+        final today = ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            _StatusCard(register: register, config: config),
+            const SizedBox(height: 16),
+            if (register.isOpen) ...[
+              _LiveExpectedCard(register: register),
+              const SizedBox(height: 16),
+            ],
+            _PrimaryAction(
+              register: register,
+              busy: _busy,
+              onOpen: () => _onOpen(register),
+              onClose: () => _onClose(register),
+            ),
+            if (isAdmin) ...[
+              const SizedBox(height: 16),
+              _ClosingTimeCard(
+                config: config,
+                onEdit: () => _onEditClosingTime(config),
+              ),
+            ],
+          ],
+        );
+        final history = ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          children: [
+            closedAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (e, _) => Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'No se pudo cargar el historial: ${friendlyError(e)}',
+                ),
+              ),
+              data: (shifts) => shifts.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.point_of_sale_outlined,
+                      title: 'Sin cierres registrados',
+                      message:
+                          'Cada vez que cierres la caja, el informe aparecerá aquí para descargarlo.',
+                    )
+                  : _ClosedHistory(shifts: shifts),
+            ),
+          ],
+        );
+        return AbsorbPointer(
+          absorbing: _busy,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.today_outlined),
+                        label: Text('Hoy'),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.history),
+                        label: Text('Historial'),
+                      ),
+                    ],
+                    selected: {_showHistory},
+                    onSelectionChanged: (v) =>
+                        setState(() => _showHistory = v.first),
+                  ),
+                ),
+              ),
+              Expanded(child: _showHistory ? history : today),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -307,9 +317,8 @@ class _StatusCard extends StatelessWidget {
         ? Icons.lock_open_outlined
         : Icons.point_of_sale_outlined;
     final headline = register.isOpen ? 'Caja abierta' : 'Caja cerrada';
-    final secondary = register.isOpen
-        ? _openSecondary(register)
-        : _closedSecondary(register);
+    final secondary =
+        register.isOpen ? _openSecondary(register) : _closedSecondary(register);
 
     return Container(
       width: double.infinity,
@@ -389,8 +398,11 @@ class _LiveExpectedCard extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.trending_up_outlined,
-                        size: 18, color: theme.colorScheme.primary,),
+                    Icon(
+                      Icons.trending_up_outlined,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Esperado en este turno',
@@ -410,11 +422,19 @@ class _LiveExpectedCard extends ConsumerWidget {
                     ),
                   )
                 else ...[
-                  _amountRow(theme, 'Efectivo en caja', exp.expectedCash,
-                      'Base + lo cobrado en efectivo.',),
+                  _amountRow(
+                    theme,
+                    'Efectivo en caja',
+                    exp.expectedCash,
+                    'Base + lo cobrado en efectivo.',
+                  ),
                   const SizedBox(height: 8),
-                  _amountRow(theme, 'Transferencias', exp.expectedTransfer,
-                      'Lo recibido por transferencia.',),
+                  _amountRow(
+                    theme,
+                    'Transferencias',
+                    exp.expectedTransfer,
+                    'Lo recibido por transferencia.',
+                  ),
                   if (exp.preOpenReceived > 0) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -546,27 +566,15 @@ class _ClosingTimeCard extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.edit_outlined,
-                  size: 18, color: theme.colorScheme.primary,),
+              Icon(
+                Icons.edit_outlined,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: Theme.of(context).colorScheme.primary,
-            letterSpacing: 1.2,
-          ),
     );
   }
 }
@@ -707,8 +715,6 @@ class _ClosedHistoryState extends State<_ClosedHistory> {
   }
 }
 
-enum _SummaryAction { download, send }
-
 class _ClosedTile extends ConsumerWidget {
   const _ClosedTile({required this.shift});
   final CashShift shift;
@@ -716,7 +722,7 @@ class _ClosedTile extends ConsumerWidget {
   Future<void> _download(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('Generando el resumen…')),
+      const SnackBar(content: Text('Generando el informe…')),
     );
     try {
       final bytes = await ref.read(cashSummaryServiceProvider).buildPdf(shift);
@@ -726,48 +732,15 @@ class _ClosedTile extends ConsumerWidget {
         context: context,
         bytes: bytes,
         filename: CashSummaryService.filenameFor(shift),
-        subject: 'Resumen del día ${shift.businessDate} — CI Quality Group',
-        message: 'Resumen del cierre de caja del ${shift.businessDate}.',
+        subject: 'Cierre de caja ${shift.businessDate} — CI Quality Group',
+        message: 'Informe del cierre de caja del ${shift.businessDate}.',
       );
     } catch (e) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('No se pudo generar el resumen: ${friendlyError(e)}'),
-          ),
-        );
-    }
-  }
-
-  Future<void> _send(BuildContext context, WidgetRef ref) async {
-    final actor = ref.read(currentProfileProvider).valueOrNull;
-    if (actor == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Enviando el resumen…')),
-    );
-    try {
-      final result =
-          await ref.read(cashSummaryServiceProvider).sendForShift(shift, actor);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              result.outcome == CashSummaryOutcome.sent
-                  ? 'Resumen enviado a ${result.to.join(', ')}.'
-                  : 'No hay destinatarios configurados. El administrador los '
-                      'define en Configuración › Resumen del cierre.',
-            ),
-          ),
-        );
-    } catch (e) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('No se pudo enviar el resumen: ${friendlyError(e)}'),
+            content: Text('No se pudo generar el informe: ${friendlyError(e)}'),
           ),
         );
     }
@@ -784,9 +757,6 @@ class _ClosedTile extends ConsumerWidget {
       if (closedAt != null) 'Cerrada ${formatDateTime(closedAt)}',
       if (shift.closedByName != null) shift.closedByName!,
     ];
-    final record = ref.watch(cashSummaryRecordProvider(shift.id)).valueOrNull;
-    final sent = record?.wasSent ?? false;
-    final failed = record != null && !record.wasSent;
     return ListTile(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -804,7 +774,8 @@ class _ClosedTile extends ConsumerWidget {
       ),
       title: Text(
         shift.businessDate,
-        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        style:
+            theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -830,43 +801,14 @@ class _ClosedTile extends ConsumerWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 2),
-            Text(
-              sent
-                  ? 'Resumen enviado ✓${record!.sentAt == null ? '' : ' ${formatDateTime(record.sentAt!)}'}'
-                  : failed
-                      ? 'El resumen no se pudo enviar'
-                      : 'Resumen sin enviar',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: sent
-                    ? const Color(0xFF2E7D32)
-                    : failed
-                        ? scheme.error
-                        : scheme.onSurface.withValues(alpha: 0.55),
-                fontWeight: failed ? FontWeight.w600 : null,
-              ),
-            ),
           ],
         ),
       ),
       isThreeLine: true,
-      trailing: PopupMenuButton<_SummaryAction>(
-        tooltip: 'Informe del día',
+      trailing: IconButton(
+        tooltip: 'Descargar informe PDF',
         icon: const Icon(Icons.picture_as_pdf_outlined),
-        onSelected: (a) => switch (a) {
-          _SummaryAction.download => _download(context, ref),
-          _SummaryAction.send => _send(context, ref),
-        },
-        itemBuilder: (_) => [
-          const PopupMenuItem(
-            value: _SummaryAction.download,
-            child: Text('Descargar informe PDF'),
-          ),
-          PopupMenuItem(
-            value: _SummaryAction.send,
-            child: Text(sent ? 'Reenviar por correo' : 'Enviar por correo'),
-          ),
-        ],
+        onPressed: () => _download(context, ref),
       ),
     );
   }
@@ -1091,13 +1033,15 @@ class _CloseSheetState extends State<_CloseSheet> {
       return;
     }
     if (_transferDiscrepancy != 0 && transferReason.isEmpty) {
-      setState(() =>
-          _error = 'Las transferencias no cuadran: indica una razón.',);
+      setState(
+        () => _error = 'Las transferencias no cuadran: indica una razón.',
+      );
       return;
     }
     if (_withdrawal > _countedCash) {
-      setState(() =>
-          _error = 'El retiro no puede ser mayor al efectivo contado.',);
+      setState(
+        () => _error = 'El retiro no puede ser mayor al efectivo contado.',
+      );
       return;
     }
     Navigator.pop(
@@ -1200,8 +1144,11 @@ class _CloseSheetState extends State<_CloseSheet> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.error_outline,
-                          size: 18, color: theme.colorScheme.error,),
+                      Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: theme.colorScheme.error,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

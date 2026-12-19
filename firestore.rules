@@ -460,21 +460,11 @@ service cloud.firestore {
     // el Gmail de la empresa para mandarle correo a cualquier dirección:
     //  - Aviso de material: `settings/material_notifications`, lo envía
     //    quien opera el módulo de material.
-    //  - Resumen del cierre de caja: `settings/cash_close_summary`
-    //    (y solo si está activo), lo envía quien opera el cierre de caja.
-    // `message` solo admite asunto, cuerpo y como máximo un adjunto (el PDF
-    // del resumen).
+    // El informe del cierre de caja NO se envía por correo: solo se descarga.
+    // `message` solo admite asunto, cuerpo y como máximo un adjunto.
     function allowedMailRecipients() {
       return exists(/databases/$(database)/documents/settings/material_notifications)
         ? get(/databases/$(database)/documents/settings/material_notifications)
-            .data.get('recipientEmails', [])
-        : [];
-    }
-    function allowedCashSummaryRecipients() {
-      return exists(/databases/$(database)/documents/settings/cash_close_summary)
-          && get(/databases/$(database)/documents/settings/cash_close_summary)
-              .data.get('enabled', true) == true
-        ? get(/databases/$(database)/documents/settings/cash_close_summary)
             .data.get('recipientEmails', [])
         : [];
     }
@@ -490,23 +480,9 @@ service cloud.firestore {
         && (!('attachments' in request.resource.data.message)
             || (request.resource.data.message.attachments is list
                 && request.resource.data.message.attachments.size() <= 1))
-        && (
-          ((isAdmin() || can('material', 2))
-              && request.resource.data.to.hasOnly(allowedMailRecipients()))
-          || ((isAdmin() || can('cashClose', 2))
-              && request.resource.data.to.hasOnly(allowedCashSummaryRecipients()))
-        );
+        && (isAdmin() || can('material', 2))
+        && request.resource.data.to.hasOnly(allowedMailRecipients());
       allow update, delete: if false;
-    }
-
-    // ---------- Resumen del cierre de caja: registro de envío ----------
-    // Un doc por turno (mismo id que `cash_shifts/{id}`) que dice si el
-    // resumen PDF se envió, a quién y si falló. Lo escribe quien opera el
-    // cierre (también al reenviar); borrar solo admin.
-    match /cash_summaries/{shiftId} {
-      allow read: if isAdmin() || can('cashClose', 1);
-      allow create, update: if isAdmin() || can('cashClose', 2);
-      allow delete: if isAdmin();
     }
 
   }

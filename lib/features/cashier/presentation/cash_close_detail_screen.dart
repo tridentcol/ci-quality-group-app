@@ -6,8 +6,6 @@ import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
-import '../../../shared/widgets/section_label.dart';
-import '../../auth/data/auth_repository.dart';
 import '../data/cash_summary_service.dart';
 import '../domain/cash_shift.dart';
 import '../domain/day_summary.dart';
@@ -15,7 +13,7 @@ import '../domain/day_summary.dart';
 /// Detalle de un cierre: el resultado del día, lo vendido con pago, el dinero
 /// de ventas de otros días (aparte), el cuadre, gastos, compras y material, y
 /// la actividad completa con quién y a qué hora. Desde aquí se descarga el
-/// informe en PDF o se envía por correo.
+/// informe en PDF.
 class CashCloseDetailScreen extends ConsumerStatefulWidget {
   const CashCloseDetailScreen({super.key, required this.shift});
 
@@ -61,36 +59,6 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
     }
   }
 
-  Future<void> _send() async {
-    final actor = ref.read(currentProfileProvider).valueOrNull;
-    if (actor == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      final result = await ref
-          .read(cashSummaryServiceProvider)
-          .sendForShift(widget.shift, actor);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            result.outcome == CashSummaryOutcome.sent
-                ? 'Informe enviado a ${result.to.join(', ')}.'
-                : 'No hay destinatarios configurados. El administrador los '
-                    'define en Configuración › Resumen del cierre.',
-          ),
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('No se pudo enviar el informe: ${friendlyError(e)}'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final shift = widget.shift;
@@ -103,11 +71,6 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
             tooltip: 'Descargar informe en PDF',
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: _busy ? null : _download,
-          ),
-          IconButton(
-            tooltip: 'Enviar informe por correo',
-            icon: const Icon(Icons.forward_to_inbox_outlined),
-            onPressed: _busy ? null : _send,
           ),
         ],
       ),
@@ -154,17 +117,23 @@ class _Body extends StatelessWidget {
         _Header(summary: s),
         const SizedBox(height: 12),
         _ResultCard(summary: s),
+        const SizedBox(height: 12),
+        _MoneyCard(summary: s),
         const SizedBox(height: 20),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('Toca una sección para ver el detalle.'),
+        ),
         _SalesBlock(summary: s),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         _OtherPaymentsBlock(summary: s),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         _CashBlock(summary: s),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         _ExpensesBlock(summary: s),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         _MaterialBlock(summary: s),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         _ActivityBlock(summary: s),
         const SizedBox(height: 24),
         FilledButton.icon(
@@ -173,6 +142,84 @@ class _Body extends StatelessWidget {
           label: const Text('Descargar informe en PDF'),
         ),
       ],
+    );
+  }
+}
+
+/// Dinero que entró hoy, separado en lo de ventas de hoy y lo de otros días.
+class _MoneyCard extends StatelessWidget {
+  const _MoneyCard({required this.summary});
+  final DaySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = summary;
+    Widget tile(String label, num value, {Color? color}) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color ?? theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Text(
+                  formatCop(value),
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        );
+    return Semantics(
+      container: true,
+      label: 'Dinero recibido ${formatCop(s.totalReceived)}: '
+          '${formatCop(s.paidFromTodaySales)} de ventas de hoy y '
+          '${formatCop(s.otherPaymentsTotal)} de ventas de otros días.',
+      child: ExcludeSemantics(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Dinero recibido',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      formatCop(s.totalReceived),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    tile('De ventas de hoy', s.paidFromTodaySales),
+                    const SizedBox(width: 10),
+                    tile(
+                      'De otros días',
+                      s.otherPaymentsTotal,
+                      color: AppColors.warning.withValues(alpha: 0.16),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -333,40 +380,55 @@ class _Line extends StatelessWidget {
   }
 }
 
+/// Sección plegable: el título lleva su total, y al tocarla se ve el detalle.
 class _Block extends StatelessWidget {
   const _Block({
     required this.title,
+    required this.summary,
     required this.children,
     this.subtitle,
     this.tint,
+    this.expanded = false,
   });
 
   final String title;
+
+  /// Lo esencial de la sección, visible aun plegada.
+  final String summary;
   final String? subtitle;
   final List<Widget> children;
   final Color? tint;
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(header: true, child: SectionLabel(title)),
-        if (subtitle != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(subtitle!, style: theme.textTheme.bodySmall),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: tint,
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: expanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.only(bottom: 4),
+          title: Text(
+            title,
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
-        const SizedBox(height: 8),
-        Card(
-          color: tint,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(children: children),
-          ),
+          subtitle: Text(summary, style: theme.textTheme.bodyMedium),
+          children: [
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Text(subtitle!, style: theme.textTheme.bodySmall),
+              ),
+            ...children,
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -452,6 +514,7 @@ class _SalesBlock extends StatelessWidget {
     if (s.unavailable.contains('sales')) {
       return _Block(
         title: 'Ventas de hoy con pago',
+        summary: 'No disponible',
         children: [_empty(context, 'No disponible.')],
       );
     }
@@ -464,6 +527,10 @@ class _SalesBlock extends StatelessWidget {
     ];
     return _Block(
       title: 'Ventas de hoy con pago',
+      summary: '${s.salesToday.length} '
+          '${s.salesToday.length == 1 ? 'venta' : 'ventas'} · '
+          '${formatCop(s.salesTotal)}',
+      expanded: true,
       subtitle: 'Solo cuentan las que tuvieron pago total o parcial.'
           '${notes.isEmpty ? '' : ' ${notes.join(' · ')}.'}',
       children: s.salesToday.isEmpty
@@ -504,6 +571,12 @@ class _OtherPaymentsBlock extends StatelessWidget {
     final tint = AppColors.warning.withValues(alpha: 0.12);
     return _Block(
       title: 'Dinero de ventas de otros días',
+      summary: s.otherPayments.isEmpty
+          ? 'Nada de otros días'
+          : '${s.otherPayments.length} '
+              '${s.otherPayments.length == 1 ? 'abono' : 'abonos'} · '
+              '${formatCop(s.otherPaymentsTotal)}',
+      expanded: s.otherPayments.isNotEmpty,
       subtitle: 'Abonos y deudas que se pagaron hoy. No son ventas de hoy y '
           'no entran al resultado.',
       tint: tint,
@@ -552,8 +625,16 @@ class _CashBlock extends StatelessWidget {
       return '${d > 0 ? 'Sobra' : 'Falta'} ${formatCop(d.abs())}';
     }
 
+    final cashDiff = shift.cashDiscrepancy ?? 0;
+    final trDiff = shift.transferDiscrepancy ?? 0;
     return _Block(
-      title: 'Dinero recibido y cuadre',
+      title: 'Cuadre de caja',
+      summary: cashDiff == 0 && trDiff == 0
+          ? 'Todo cuadra'
+          : [
+              if (cashDiff != 0) 'Efectivo ${diff(cashDiff).toLowerCase()}',
+              if (trDiff != 0) 'Transferencias ${diff(trDiff).toLowerCase()}',
+            ].join(' · '),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -635,11 +716,17 @@ class _ExpensesBlock extends StatelessWidget {
     if (s.unavailable.contains('expenses')) {
       return _Block(
         title: 'Gastos de bodega',
+        summary: 'No disponible',
         children: [_empty(context, 'No disponible.')],
       );
     }
     return _Block(
       title: 'Gastos de bodega',
+      summary: s.topExpenses.isEmpty
+          ? 'Sin gastos'
+          : '${s.expensesCount} '
+              '${s.expensesCount == 1 ? 'gasto' : 'gastos'} · '
+              '${formatCop(s.expensesTotal)}',
       children: s.topExpenses.isEmpty
           ? [_empty(context, 'No hubo gastos.')]
           : [
@@ -673,6 +760,7 @@ class _MaterialBlock extends StatelessWidget {
     if (s.unavailable.contains('material')) {
       return _Block(
         title: 'Material',
+        summary: 'No disponible',
         children: [_empty(context, 'No disponible.')],
       );
     }
@@ -684,6 +772,11 @@ class _MaterialBlock extends StatelessWidget {
     final costsHidden = s.unavailable.contains('costs');
     return _Block(
       title: 'Material: compras y salidas',
+      summary: costsHidden
+          ? '${s.purchases.length} compras'
+          : '${s.purchases.length} '
+              '${s.purchases.length == 1 ? 'compra' : 'compras'} · '
+              '${formatCop(s.purchasesTotal)}',
       children: [
         _Row(
           title: 'Ingresó',
@@ -746,7 +839,7 @@ class _ActivityBlock extends StatelessWidget {
     final events = summary.activity;
     return _Block(
       title: 'Actividad del día',
-      subtitle: 'Qué se hizo, quién y a qué hora.',
+      summary: '${events.length} movimientos · quién y a qué hora',
       children: _divided([
         for (final e in events)
           Semantics(

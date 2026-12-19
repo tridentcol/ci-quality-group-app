@@ -28,7 +28,7 @@ llenan). Un usuario puede tener varios módulos. Lo que hoy es solo-admin
 |-------------|--------------------------------------|--------------------------------------------------|
 | `sales`     | leer ventas                          | crear ventas y editar las propias (24 h)         |
 | `cashier`   | leer ventas y abonos                 | procesar ventas, registrar abonos, marcar pérdidas |
-| `cashClose` | leer cierres                         | abrir/cerrar caja y enviar el resumen; **también lee** ventas, abonos, gastos y material (lo necesita el resumen) |
+| `cashClose` | leer cierres                         | abrir/cerrar caja y descargar el informe; **también lee** ventas, abonos, gastos y material (lo necesita el informe) |
 | `expenses`  | leer gastos                          | crear gastos y editar los propios (24 h)         |
 | `hours`     | leer horas                           | registrar horas, administrar turnos y mover trabajadores de turno |
 | `material`  | leer movimientos                     | registrar ingresos/salidas y editar los propios (24 h) |
@@ -428,52 +428,16 @@ lo que realmente se guardó).
 | `to`               | List<String> | Destinatarios. La regla exige que sea subconjunto de `settings/material_notifications.recipientEmails` — nadie puede mandar a una dirección arbitraria vía la API cruda. |
 | `message.subject`  | String | Asunto.                                 |
 | `message.html`     | String | Cuerpo con el resumen + `<img>` a las fotos (download URLs de Storage). |
-| `message.attachments` | List? | Máximo 1 adjunto. Solo lo usa el resumen del cierre de caja (el PDF, `content` en base64). |
-
-También lo escribe el **resumen del cierre de caja** (ver
-`settings/cash_close_summary`): en ese caso `to` sale de esa lista y el
-PDF va como adjunto.
+| `message.attachments` | List? | Máximo 1 adjunto. |
 
 Reglas: `create` con `keys().hasOnly(['to','message'])`, `to` no vacío,
 `message.keys().hasOnly(['subject','html','attachments'])`,
 `message.subject`/`message.html` como `String` y como máximo 1 adjunto.
-Además `to` debe ser subconjunto de **una** de dos listas, según quién
-escribe: de `settings/material_notifications` (si opera el módulo
-`material`) o de `settings/cash_close_summary` (si opera `cashClose` y el
-resumen está activo). `read`/`update`/`delete`: nadie desde el cliente —
+Además `to` debe ser subconjunto de `settings/material_notifications` y
+solo escribe quien opera el módulo `material`. (El informe del cierre de
+caja ya no se envía por correo.) `read`/`update`/`delete`: nadie desde el cliente —
 la extensión gestiona el estado de envío con privilegios de admin, fuera
 de estas rules.
-
-### `settings/cash_close_summary`
-
-Configuración del resumen PDF del cierre de caja. Doc singleton
-admin-only (lo edita la pantalla Configuración › Resumen del cierre).
-
-| Campo             | Tipo          | Notas                                  |
-|-------------------|---------------|----------------------------------------|
-| `recipientEmails` | List<String>  | A quién se envía. La pantalla arranca proponiendo `yoni.sanjuan01@gmail.com` mientras no se guarde nada. |
-| `enabled`         | bool          | Si es `false` el cierre no envía correo (y las reglas de `mail` rechazan esos destinatarios). Default `true`. |
-
-Mientras el doc no exista, el cierre no envía correo.
-
-### `cash_summaries/{shiftId}`
-
-Registro del envío del resumen de cada cierre (mismo id que
-`cash_shifts/{shiftId}`). Lo escribe `CashSummaryService.sendForShift`
-justo después de encolar el correo (o al fallar), y también al reenviar.
-
-| Campo          | Tipo      | Notas                                       |
-|----------------|-----------|---------------------------------------------|
-| `businessDate` | String    | Día del cierre (`YYYY-MM-DD`).              |
-| `status`       | String    | `'sent'` \| `'failed'`.                     |
-| `to`           | List<String> | Destinatarios.                           |
-| `attached`     | bool      | `false` si el PDF no se adjuntó (más de ~800 KB en base64; el real pesa ~20 KB). |
-| `sentAt`       | Timestamp | Servidor.                                   |
-| `sentBy` / `sentByName` | String | Quién envió.                           |
-| `error`        | String?   | Mensaje cuando `status == 'failed'`.        |
-
-Reglas: lee `admin` o `cashClose ≥ 1`; escribe `admin` o `cashClose ≥ 2`;
-borra solo `admin`.
 
 ### `settings/material_notifications`
 
@@ -676,7 +640,7 @@ Reglas:
   (cerrar es el único update; un cerrado queda inmutable).
 - Borra: solo `admin`.
 
-Al cerrar, la app arma el **resumen del día** (`DaySummary`) y lo envía en
+Del cierre se arma el **informe del día** (`DaySummary`), que se descarga en
 PDF: dinero recibido en la ventana del cierre `(periodStart, closedAt]`
 (con desglose por quién lo recibió y por banco, separando el de ventas del
 día del de ventas de otros días), y ventas con pago, gastos, compras y

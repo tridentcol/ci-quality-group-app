@@ -11,12 +11,16 @@ celulares acepten la actualización sobre la versión anterior.
 
 ### Agregado
 - **Cierre de caja con detalle.** Cada cierre del historial abre su detalle: resultado del día (vendido − gastos − compras de material), ventas con pago, dinero de ventas de otros días (abono de venta anterior / abono de deuda) en un bloque aparte, cuadre, gastos, material y la actividad completa con quién y a qué hora.
-- **Informe en PDF detallado** (varias páginas) con esas mismas secciones; se descarga desde el detalle o el historial y se envía por correo.
+- **Informe en PDF detallado** (varias páginas) con esas mismas secciones; se descarga desde el detalle o el historial.
 - **Historial de cierres con buscador y filtros** (fecha, persona, nota, cuadre y rango de fechas).
 - **Hora de la venta** bajo la fecha en las listas de ventas y de caja, tomada al registrarla en horario de Colombia.
 
 ### Cambiado
 - En el cierre solo cuentan las ventas del día con pago total o parcial; las sin pago se informan aparte.
+- **El cierre de caja ahora es una pestaña de la propia pantalla de Caja** ("Cierre"), ya no está en Configuración.
+- **El informe del cierre ya no se envía por correo**: solo se descarga (desde el detalle o el historial). Se quitaron la pantalla "Resumen del cierre" de Configuración y el registro de envío.
+- **Hoy e historial en vistas separadas.** El cierre de caja se divide en "Hoy" (estado de la caja y acción, sin scroll) e "Historial" (abre directo en el buscador). Lo mismo en Material del admin ("Resumen" | "Movimientos") y en el panel del auditor ("Resumen" | "Ventas").
+- Detalle del cierre más simple: resultado y dinero recibido (hoy vs. otros días) arriba, y el resto en secciones plegables con su total.
 
 ## [1.10.1+26] — 2026-12-15
 

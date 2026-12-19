@@ -78,6 +78,10 @@ Firestore + reglas de seguridad.
     resumen), lo más reciente va arriba y no se crean pantallas aparte para
     consultar historiales. Ver `docs/conventions.md` → "Listas, búsqueda y
     accesibilidad".
+12. **Hoy e historial, o resumen y lista, en vistas separadas.** No se
+    apilan en una pantalla con scroll: se dividen con un `SegmentedButton`
+    (Hoy | Historial, Resumen | Movimientos) y cada vista abre con lo
+    esencial, sin tener que bajar. Pocos pasos y poco scroll.
 
 ---
 
@@ -225,7 +229,7 @@ usuario puede tener varios módulos. `admin` es la única bandera real
 |-------------|---------------------------------------------|--------------------------------------------|
 | `sales`     | `/sales/*`                                  | r/w `sales` (edita lo suyo en 24 h)        |
 | `cashier`   | `/cashier/*`                                | procesar ventas y abonos                   |
-| `cashClose` | `/cashier/cierre`                           | abrir/cerrar caja; envía el resumen; lee ventas, abonos, gastos y material |
+| `cashClose` | pestaña "Cierre" de `/cashier` (o `/cashier/cierre` si no tiene caja) | abrir/cerrar caja; descarga el informe en PDF; lee ventas, abonos, gastos y material |
 | `expenses`  | `/expenses/*`                               | r/w `expenses`                             |
 | `hours`     | `/hours/*` (incluye turnos), `/hours/shifts` | r/w `hours_entries`, `work_shifts`; en `workers` solo `shiftId` |
 | `material`  | `/material/*`                               | r/w `material_entries`                     |
@@ -264,9 +268,9 @@ rol de siempre en cliente y reglas. Detalle en `docs/data-model.md`
   Firestore activos.
 - **Cloud Functions propias** — no hay backend custom. Si necesitás
   trabajo server-side, hablalo con el usuario antes. **Excepción**: el
-  control de material y el resumen PDF del cierre de caja usan la
-  extensión oficial de Firebase `firestore-send-email` (correo a gerencia)
-  — es un paquete manejado por Google, no código nuestro. Ver
-  `docs/architecture.md`.
+  control de material usa la extensión oficial de Firebase
+  `firestore-send-email` (correo a gerencia) — es un paquete manejado por
+  Google, no código nuestro. Ver `docs/architecture.md`. El informe del
+  cierre de caja **no** se envía por correo: solo se descarga.
 - **Notificaciones push** — no implementado.
 - **Sync con sistemas externos** — sin integraciones. Todo es manual via xlsx.

@@ -253,3 +253,16 @@ accesibilidad completa.**
   3 commits.
 - **No incluyas `Co-authored-by: Claude` ni mensajes de tooling** salvo
   pedido explícito.
+
+## Hoy e historial en vistas separadas
+
+Una pantalla no apila "lo de hoy" (o un resumen) con el historial (o la lista):
+buscar algo del historial no debe obligar a ver y bajar lo de hoy. Se divide
+con un `SegmentedButton` de dos opciones, con la misma pantalla y sin
+navegar a otra:
+
+- Cierre de caja (pestaña "Cierre" de Caja): **Hoy** | **Historial**.
+- Material del admin y Auditor: **Resumen** | **Movimientos** / **Ventas**.
+
+Cada vista abre con lo esencial a la vista, sin scroll. Si la lista es
+la protagonista, abre directo en el buscador (`SearchFilterHeader`).

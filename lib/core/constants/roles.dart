@@ -76,7 +76,7 @@ enum AppModule {
   ),
   cashClose(
     'Cierre de caja',
-    'Abrir y cerrar la caja y enviar el resumen del día.',
+    'Abrir y cerrar la caja y descargar el informe del día.',
     '/cashier/cierre',
   ),
   expenses(

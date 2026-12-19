@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/admin/presentation/admin_metrics_screen.dart';
 import '../../features/admin/presentation/admin_settings_screen.dart';
 import '../../features/admin/presentation/admin_shell.dart';
-import '../../features/admin/presentation/cash_summary_settings_screen.dart';
 import '../../features/admin/presentation/clients_breakdown_screen.dart';
 import '../../features/admin/presentation/commission_agents_breakdown_screen.dart';
 import '../../features/admin/presentation/materials_breakdown_screen.dart';
@@ -111,6 +110,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (loc.startsWith('/cashier/cierre')) {
         if (!allowed(AppModule.cashClose)) return home;
+        // Con caja, el cierre es una pestaña de la propia pantalla de caja.
+        if (allowed(AppModule.cashier)) return '/cashier?tab=cierre';
       } else if (loc.startsWith('/cashier') && !allowed(AppModule.cashier)) {
         return home;
       }
@@ -244,17 +245,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, __) => const SalesDelegationScreen(),
                   ),
                   GoRoute(
-                    path: 'cierre',
-                    builder: (_, __) => const CashCloseScreen(),
-                  ),
-                  GoRoute(
                     path: 'material-notifications',
                     builder: (_, __) =>
                         const MaterialNotificationSettingsScreen(),
-                  ),
-                  GoRoute(
-                    path: 'cash-summary',
-                    builder: (_, __) => const CashSummarySettingsScreen(),
                   ),
                 ],
               ),
@@ -437,11 +430,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       // en Fase 4.
       GoRoute(
         path: '/cashier',
-        builder: (_, __) => const CashierHomeScreen(),
+        builder: (_, state) => CashierHomeScreen(
+          openClosingTab: state.uri.queryParameters['tab'] == 'cierre',
+        ),
         routes: [
-          // Cierre de caja para quien lo opera (admin lo abre desde
-          // Configuración). Va antes de `:saleId` para que `cierre` no se
-          // tome como el id de una venta.
+          // Cierre de caja como pantalla propia, para quien tiene ese módulo
+          // pero no el de caja (quien tiene caja lo ve como una pestaña).
+          // Va antes de `:saleId` para que `cierre` no se tome como el id de
+          // una venta.
           GoRoute(
             path: 'cierre',
             builder: (_, __) => const CashCloseScreen(),

@@ -16,6 +16,7 @@ import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../sales/domain/sale.dart';
 import '../data/cashier_repository.dart';
+import 'cash_close_screen.dart';
 
 /// Home del rol cajero (y del admin actuando como caja). Tres tabs con
 /// la misma fuente de datos pero filtros distintos:
@@ -26,23 +27,52 @@ import '../data/cashier_repository.dart';
 ///
 /// Los filtros (búsqueda + rango) viven arriba y se aplican a los 3 tabs.
 class CashierHomeScreen extends ConsumerStatefulWidget {
-  const CashierHomeScreen({super.key});
+  const CashierHomeScreen({super.key, this.openClosingTab = false});
+
+  /// Abre directamente la pestaña "Cierre" (la usa el acceso al cierre).
+  final bool openClosingTab;
 
   @override
   ConsumerState<CashierHomeScreen> createState() => _CashierHomeScreenState();
 }
 
-class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
+class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
+    with SingleTickerProviderStateMixin {
   final _searchCtrl = TextEditingController();
+  late final TabController _tabs;
+
+  /// La pestaña "Cierre" existe solo para quien tiene el módulo de cierre.
+  late final bool _hasClosingTab;
   DateTimeRange? _range;
   bool _onlyOverdue = false;
   _DebtsSort _debtsSort = _DebtsSort.oldestFirst;
 
   @override
+  void initState() {
+    super.initState();
+    _hasClosingTab = ref
+            .read(currentProfileProvider)
+            .valueOrNull
+            ?.can(AppModule.cashClose) ??
+        false;
+    _tabs = TabController(
+      length: _hasClosingTab ? 4 : 3,
+      vsync: this,
+      initialIndex: _hasClosingTab && widget.openClosingTab ? 3 : 0,
+    )..addListener(() {
+        if (!_tabs.indexIsChanging) setState(() {});
+      });
+  }
+
+  @override
   void dispose() {
+    _tabs.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
+
+  /// En "Cierre" no aplican la búsqueda ni el rango de fechas de las ventas.
+  bool get _onClosingTab => _hasClosingTab && _tabs.index == 3;
 
   Future<void> _pickRange() async {
     final picked = await showDateRangePicker(
@@ -65,9 +95,6 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
     final canExpenses = ref.watch(currentProfileProvider.select(
       (a) => a.valueOrNull?.can(AppModule.expenses) ?? false,
     ),);
-    final canClose = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.can(AppModule.cashClose) ?? false,
-    ),);
     final pending = ref.watch(salesByStatesProvider(pendingStatesQuery));
     final processed = ref.watch(salesByStatesProvider(processedStatesQuery));
     final canceled = ref.watch(salesByStatesProvider(canceledStatesQuery));
@@ -88,9 +115,7 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
     final pendingBadge = pendingList.length;
     final debtsBadge = _debtsBadgeCount(debtsList);
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           leading: isAdmin
               ? IconButton(
@@ -102,12 +127,6 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
           title: const Text('Caja'),
           actions: [
             const HubButton(),
-            if (canClose)
-              IconButton(
-                tooltip: 'Cierre de caja',
-                icon: const Icon(Icons.lock_clock_outlined),
-                onPressed: () => context.push('/cashier/cierre'),
-              ),
             if (canExpenses)
               IconButton(
                 tooltip: 'Gastos de bodega',
@@ -123,23 +142,26 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
             ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(108),
+            preferredSize: Size.fromHeight(_onClosingTab ? 48 : 108),
             child: Column(
               children: [
-                _FilterBar(
-                  searchCtrl: _searchCtrl,
-                  range: _range,
-                  onRangeTap: _pickRange,
-                  onRangeClear: _range == null
-                      ? null
-                      : () => setState(() => _range = null),
-                  onSearchChanged: (_) => setState(() {}),
-                ),
+                if (!_onClosingTab)
+                  _FilterBar(
+                    searchCtrl: _searchCtrl,
+                    range: _range,
+                    onRangeTap: _pickRange,
+                    onRangeClear: _range == null
+                        ? null
+                        : () => setState(() => _range = null),
+                    onSearchChanged: (_) => setState(() {}),
+                  ),
                 TabBar(
+                  controller: _tabs,
                   tabs: [
                     _TabLabel(label: 'Pendientes', badge: pendingBadge),
                     _TabLabel(label: 'Deudas', badge: debtsBadge),
                     const _TabLabel(label: 'Cerradas'),
+                    if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
                   ],
                 ),
               ],
@@ -147,6 +169,7 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
           ),
         ),
         body: TabBarView(
+          controller: _tabs,
           children: [
             _PendingTab(
               loading: pending.isLoading,
@@ -167,9 +190,9 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen> {
               error: processed.error ?? canceled.error,
               sales: closedList,
             ),
+            if (_hasClosingTab) const CashClosePanel(),
           ],
         ),
-      ),
     );
   }
 
