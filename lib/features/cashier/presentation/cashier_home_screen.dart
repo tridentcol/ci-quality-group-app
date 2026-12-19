@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/photo_count_badge.dart';
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
@@ -12,11 +12,14 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
-import '../../../shared/widgets/theme_mode_toggle.dart';
+import '../../../shared/widgets/account_menu_button.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../admin/presentation/admin_shell.dart';
 import '../../sales/domain/sale.dart';
 import '../data/cashier_repository.dart';
 import 'cash_close_screen.dart';
+import 'sale_payments_screen.dart';
+import '../../../shared/widgets/module_bottom_bar.dart';
 
 /// Home del rol cajero (y del admin actuando como caja). Tres tabs con
 /// la misma fuente de datos pero filtros distintos:
@@ -71,6 +74,10 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
     super.dispose();
   }
 
+  bool _tabsScroll(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 520 ||
+      MediaQuery.textScalerOf(context).scale(14) > 16;
+
   /// En "Cierre" no aplican la búsqueda ni el rango de fechas de las ventas.
   bool get _onClosingTab => _hasClosingTab && _tabs.index == 3;
 
@@ -89,12 +96,11 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.isAdmin ?? false,
-    ),);
-    final canExpenses = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.can(AppModule.expenses) ?? false,
-    ),);
+    final isAdmin = ref.watch(
+      currentProfileProvider.select(
+        (a) => a.valueOrNull?.isAdmin ?? false,
+      ),
+    );
     final pending = ref.watch(salesByStatesProvider(pendingStatesQuery));
     final processed = ref.watch(salesByStatesProvider(processedStatesQuery));
     final canceled = ref.watch(salesByStatesProvider(canceledStatesQuery));
@@ -116,59 +122,48 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
     final debtsBadge = _debtsBadgeCount(debtsList);
 
     return Scaffold(
-        appBar: AppBar(
-          leading: isAdmin
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Volver al panel admin',
-                  onPressed: () => context.go('/admin'),
-                )
-              : null,
-          title: const Text('Caja'),
-          actions: [
-            const HubButton(),
-            if (canExpenses)
-              IconButton(
-                tooltip: 'Gastos de bodega',
-                icon: const Icon(Icons.receipt_long_outlined),
-                onPressed: () => context.push('/expenses'),
-              ),
-            const NotificationsBell(),
-            const ThemeModeIconButton(),
-            IconButton(
-              tooltip: 'Cerrar sesión',
-              icon: const Icon(Icons.logout_outlined),
-              onPressed: () => ref.read(authRepositoryProvider).signOut(),
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: Size.fromHeight(_onClosingTab ? 48 : 108),
-            child: Column(
-              children: [
-                if (!_onClosingTab)
-                  _FilterBar(
-                    searchCtrl: _searchCtrl,
-                    range: _range,
-                    onRangeTap: _pickRange,
-                    onRangeClear: _range == null
-                        ? null
-                        : () => setState(() => _range = null),
-                    onSearchChanged: (_) => setState(() {}),
-                  ),
-                TabBar(
-                  controller: _tabs,
-                  tabs: [
-                    _TabLabel(label: 'Pendientes', badge: pendingBadge),
-                    _TabLabel(label: 'Deudas', badge: debtsBadge),
-                    const _TabLabel(label: 'Cerradas'),
-                    if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
-                  ],
+      drawer: isAdmin ? adminDrawerOrNull(context, '/admin/cashier') : null,
+      bottomNavigationBar: const ModuleBottomBar(current: AppModule.cashier),
+      appBar: AppBar(
+        title: const Text('Caja'),
+        actions: const [
+          NotificationsBell(),
+          AccountMenuButton(),
+        ],
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(_onClosingTab ? 48 : 108),
+          child: Column(
+            children: [
+              if (!_onClosingTab)
+                _FilterBar(
+                  searchCtrl: _searchCtrl,
+                  range: _range,
+                  onRangeTap: _pickRange,
+                  onRangeClear: _range == null
+                      ? null
+                      : () => setState(() => _range = null),
+                  onSearchChanged: (_) => setState(() {}),
                 ),
-              ],
-            ),
+              TabBar(
+                controller: _tabs,
+                // Con pantalla angosta o letra grande las 4 pestañas no caben:
+                // pasan a desplazarse en vez de montarse unas sobre otras.
+                isScrollable: _tabsScroll(context),
+                tabAlignment: _tabsScroll(context) ? TabAlignment.start : null,
+                tabs: [
+                  _TabLabel(label: 'Pendientes', badge: pendingBadge),
+                  _TabLabel(label: 'Deudas', badge: debtsBadge),
+                  const _TabLabel(label: 'Cerradas'),
+                  if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
+                ],
+              ),
+            ],
           ),
         ),
-        body: TabBarView(
+      ),
+      body: CenteredContent(
+        maxWidth: 960,
+        child: TabBarView(
           controller: _tabs,
           children: [
             _PendingTab(
@@ -193,15 +188,18 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
             if (_hasClosingTab) const CashClosePanel(),
           ],
         ),
+      ),
     );
   }
 
   /// Combina procesadas con saldo + canceladas con abonos + pérdidas.
   /// Las `lost` van al final para no taparse con las activas.
   List<Sale> _buildDebtsList(List<Sale> processed, List<Sale> canceled) {
-    final receivables = processed.where((s) =>
-        s.financialStatus == SaleFinancialStatus.pending ||
-        s.financialStatus == SaleFinancialStatus.partiallyPaid,);
+    final receivables = processed.where(
+      (s) =>
+          s.financialStatus == SaleFinancialStatus.pending ||
+          s.financialStatus == SaleFinancialStatus.partiallyPaid,
+    );
     final canceledWithPayments = canceled.where((s) => s.paidAmount > 0);
     final losses = processed.where(
       (s) => s.financialStatus == SaleFinancialStatus.lost,
@@ -250,7 +248,14 @@ class _SalesFilter {
     }
     final end = range == null
         ? null
-        : DateTime(range!.end.year, range!.end.month, range!.end.day, 23, 59, 59);
+        : DateTime(
+            range!.end.year,
+            range!.end.month,
+            range!.end.day,
+            23,
+            59,
+            59,
+          );
     final start = range?.start;
     return sales.where((s) {
       if (query.isNotEmpty) {
@@ -432,19 +437,23 @@ class _DebtsTab extends StatelessWidget {
 
     final now = AppClock.now();
     final overdueCount = sales
-        .where((s) =>
-            s.outstandingBalance > 0 &&
-            s.creditDueDate != null &&
-            s.creditDueDate!.isBefore(now),)
+        .where(
+          (s) =>
+              s.outstandingBalance > 0 &&
+              s.creditDueDate != null &&
+              s.creditDueDate!.isBefore(now),
+        )
         .length;
 
     var visible = sales;
     if (onlyOverdue) {
       visible = visible
-          .where((s) =>
-              s.outstandingBalance > 0 &&
-              s.creditDueDate != null &&
-              s.creditDueDate!.isBefore(now),)
+          .where(
+            (s) =>
+                s.outstandingBalance > 0 &&
+                s.creditDueDate != null &&
+                s.creditDueDate!.isBefore(now),
+          )
           .toList();
     }
     // Ordenamiento por antigüedad o por monto. Las pérdidas se mantienen
@@ -625,14 +634,17 @@ class _DebtsToolbar extends StatelessWidget {
 /// Tarjeta especializada para los listados de caja. Muestra el estado
 /// del workflow + el estado financiero en pills compactas para que el
 /// cajero pueda escanear rápido sin abrir el detalle.
-class _CashierSaleCard extends StatelessWidget {
+class _CashierSaleCard extends ConsumerWidget {
   const _CashierSaleCard({required this.sale, required this.onTap});
   final Sale sale;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final canCollect = sale.outstandingBalance > 0 &&
+        sale.state != SaleState.cancelada &&
+        sale.financialStatus != SaleFinancialStatus.lost;
     final material = sale.materialVariant != null
         ? '${sale.material} · ${sale.materialVariant}'
         : sale.material;
@@ -649,33 +661,44 @@ class _CashierSaleCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      sale.consecutive,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            sale.consecutive,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        _StatePillMini(state: sale.state),
+                        // Antes de procesarse no hay nada cobrado: el estado
+                        // de pago ("Pendiente") repetiría lo que ya dice la
+                        // pestaña, así que solo se muestra desde procesada.
+                        if (sale.state == SaleState.procesada ||
+                            sale.state == SaleState.cancelada)
+                          _FinancialPillMini(status: sale.financialStatus),
+                        if (sale.photoUrls.isNotEmpty)
+                          PhotoCountBadge(count: sale.photoUrls.length),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _StatePillMini(state: sale.state),
-                  const SizedBox(width: 6),
-                  _FinancialPillMini(status: sale.financialStatus),
-                  if (sale.photoUrls.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    PhotoCountBadge(count: sale.photoUrls.length),
-                  ],
-                  const Spacer(),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -683,14 +706,14 @@ class _CashierSaleCard extends StatelessWidget {
                         formatDate(sale.date),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.6),
+                              .withValues(alpha: 0.7),
                         ),
                       ),
                       Text(
                         formatTime(sale.createdAt),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.6),
+                              .withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -747,7 +770,7 @@ class _CashierSaleCard extends StatelessWidget {
                       size: 14,
                       color: isOverdue
                           ? theme.colorScheme.error
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -758,10 +781,30 @@ class _CashierSaleCard extends StatelessWidget {
                         color: isOverdue
                             ? theme.colorScheme.error
                             : theme.colorScheme.onSurface
-                                .withValues(alpha: 0.6),
+                                .withValues(alpha: 0.72),
                       ),
                     ),
                   ],
+                ),
+              ],
+              if (canCollect) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                    ),
+                    onPressed: () {
+                      final actor =
+                          ref.read(currentProfileProvider).valueOrNull;
+                      if (actor == null) return;
+                      showRegisterPaymentSheet(context, ref, sale, actor);
+                    },
+                    icon: const Icon(Icons.payments_outlined),
+                    label: Text('Cobrar ${formatCop(sale.outstandingBalance)}'),
+                  ),
                 ),
               ],
             ],
@@ -791,7 +834,7 @@ class _Metric extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         Text(
@@ -818,7 +861,7 @@ class _StatePillMini extends StatelessWidget {
       SaleState.enProceso => (theme.colorScheme.primary, 'En proceso'),
       SaleState.procesada => (const Color(0xFF2E7D32), 'Procesada'),
       SaleState.cancelada => (
-          theme.colorScheme.onSurface.withValues(alpha: 0.55),
+          theme.colorScheme.onSurface.withValues(alpha: 0.72),
           'Cancelada',
         ),
     };
@@ -835,7 +878,7 @@ class _FinancialPillMini extends StatelessWidget {
     final theme = Theme.of(context);
     final (color, label) = switch (status) {
       SaleFinancialStatus.pending => (
-          theme.colorScheme.onSurface.withValues(alpha: 0.55),
+          theme.colorScheme.onSurface.withValues(alpha: 0.72),
           'Pendiente',
         ),
       SaleFinancialStatus.partiallyPaid => (

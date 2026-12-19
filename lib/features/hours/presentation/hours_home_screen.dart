@@ -5,19 +5,24 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/roles.dart';
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
+import '../../../core/utils/errors.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
-import '../../../shared/widgets/theme_mode_toggle.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../workers/data/workers_repository.dart';
 import '../../workers/domain/worker.dart';
 import '../data/hours_repository.dart';
+import '../data/work_schedule_repository.dart';
 import '../data/work_shifts_repository.dart';
 import '../domain/hours_categories.dart';
 import '../domain/hours_entry.dart';
+import '../domain/work_schedule.dart';
+import '../domain/work_shift.dart';
+import '../../../shared/widgets/module_bottom_bar.dart';
+import '../../../shared/widgets/account_menu_button.dart';
 
 /// Pantalla principal del encargado de horas: lista de trabajadores activos
 /// con su estado del día (sin abrir, abierto, cerrado).
@@ -31,6 +36,78 @@ class HoursHomeScreen extends ConsumerStatefulWidget {
 class _HoursHomeScreenState extends ConsumerState<HoursHomeScreen> {
   String _query = '';
 
+  /// Trabajadores con una marca en curso, para no repetir el toque.
+  final Set<String> _busy = {};
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<WorkSchedule> _scheduleFor(String? shiftId) async {
+    final base =
+        ref.read(workScheduleProvider).valueOrNull ?? const WorkSchedule();
+    if (shiftId == null) return base;
+    final shifts = await ref.read(workShiftsProvider.future);
+    return resolveSchedule(base, shifts, shiftId);
+  }
+
+  /// Marca la entrada de hoy sin abrir la ficha del trabajador.
+  Future<void> _markEntry(Worker worker) async {
+    setState(() => _busy.add(worker.id));
+    try {
+      final profile = ref.read(currentProfileProvider).valueOrNull;
+      if (profile == null) throw StateError('Sesión inválida.');
+      final shift = activeShiftById(
+        await ref.read(workShiftsProvider.future),
+        worker.shiftId,
+      );
+      await ref.read(hoursRepositoryProvider).openDay(
+            workerId: worker.id,
+            workerName: worker.fullName,
+            checkIn: AppClock.now(),
+            createdBy: profile.uid,
+            createdByName: profile.fullName,
+            shiftId: shift?.id,
+            shiftName: shift?.name,
+          );
+      _toast('Entrada de ${worker.fullName} marcada.');
+    } catch (e) {
+      _toast('No se pudo marcar la entrada: ${friendlyError(e)}');
+    } finally {
+      if (mounted) setState(() => _busy.remove(worker.id));
+    }
+  }
+
+  /// Cierra el día con la hora actual, con una confirmación.
+  Future<void> _markExit(Worker worker, HoursEntry entry) async {
+    final now = AppClock.now();
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Marcar salida',
+      message: '${worker.fullName}: entrada ${formatTime(entry.checkIn)}, '
+          'salida ${formatTime(now)}. Se cierra el día.',
+      confirmLabel: 'Marcar salida',
+      icon: Icons.logout_outlined,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy.add(worker.id));
+    try {
+      await ref.read(hoursRepositoryProvider).closeDay(
+            entry.id,
+            checkOut: now,
+            schedule: await _scheduleFor(entry.shiftId),
+          );
+      _toast('Salida de ${worker.fullName} marcada.');
+    } catch (e) {
+      _toast('No se pudo marcar la salida: ${friendlyError(e)}');
+    } finally {
+      if (mounted) setState(() => _busy.remove(worker.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final workers = ref.watch(activeWorkersProvider);
@@ -39,40 +116,20 @@ class _HoursHomeScreenState extends ConsumerState<HoursHomeScreen> {
       for (final s in ref.watch(workShiftsProvider).valueOrNull ?? const [])
         if (s.active) s.id: s.name,
     };
-    final profile = ref.watch(currentProfileProvider).valueOrNull;
-    final canMaterial = profile?.can(AppModule.material) ?? false;
-    final canExpenses = profile?.can(AppModule.expenses) ?? false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Control de horas'),
         actions: [
-          const HubButton(),
           IconButton(
             tooltip: 'Turnos',
             icon: const Icon(Icons.groups_outlined),
             onPressed: () => context.push('/hours/shifts'),
           ),
-          if (canMaterial)
-            IconButton(
-              tooltip: 'Control de material',
-              icon: const Icon(Icons.inventory_2_outlined),
-              onPressed: () => context.push('/material'),
-            ),
-          if (canExpenses)
-            IconButton(
-              tooltip: 'Gastos de bodega',
-              icon: const Icon(Icons.receipt_long_outlined),
-              onPressed: () => context.push('/expenses'),
-            ),
           const NotificationsBell(),
-          const ThemeModeIconButton(),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout_outlined),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
-          ),
+          const AccountMenuButton(),
         ],
       ),
+      bottomNavigationBar: const ModuleBottomBar(current: AppModule.hours),
       body: Column(
         children: [
           _TodayHeader(
@@ -117,9 +174,11 @@ class _HoursHomeScreenState extends ConsumerState<HoursHomeScreen> {
                   final filtered = _query.isEmpty
                       ? data
                       : data
-                          .where((w) =>
-                              w.fullName.toLowerCase().contains(_query) ||
-                              w.role.toLowerCase().contains(_query),)
+                          .where(
+                            (w) =>
+                                w.fullName.toLowerCase().contains(_query) ||
+                                w.role.toLowerCase().contains(_query),
+                          )
                           .toList();
                   if (filtered.isEmpty) {
                     return ListView(
@@ -149,6 +208,10 @@ class _HoursHomeScreenState extends ConsumerState<HoursHomeScreen> {
                         worker: w,
                         entry: entry,
                         shiftName: shiftNames[w.shiftId],
+                        busy: _busy.contains(w.id),
+                        onEntry: () => _markEntry(w),
+                        onExit:
+                            entry == null ? null : () => _markExit(w, entry),
                         onTap: () => context.push('/hours/${w.id}'),
                       );
                     },
@@ -288,16 +351,20 @@ class _Stat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value,
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(color: color, fontWeight: FontWeight.w700),),
-        Text(label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: color.withValues(alpha: 0.85)),),
+        Text(
+          value,
+          style: Theme.of(context)
+              .textTheme
+              .headlineMedium
+              ?.copyWith(color: color, fontWeight: FontWeight.w700),
+        ),
+        Text(
+          label,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: color.withValues(alpha: 0.85)),
+        ),
       ],
     );
   }
@@ -309,6 +376,9 @@ class _WorkerHoursCard extends StatelessWidget {
     required this.entry,
     required this.shiftName,
     required this.onTap,
+    required this.onEntry,
+    required this.onExit,
+    required this.busy,
   });
 
   final Worker worker;
@@ -317,6 +387,11 @@ class _WorkerHoursCard extends StatelessWidget {
   /// Turno asignado al trabajador; `null` = jornada general.
   final String? shiftName;
   final VoidCallback onTap;
+
+  /// Marcas rápidas desde la lista: entrada (sin marcar) o salida (abierto).
+  final VoidCallback onEntry;
+  final VoidCallback? onExit;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -339,73 +414,108 @@ class _WorkerHoursCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
             children: [
-              Container(
-                width: 8,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(worker.fullName, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      shiftName == null
-                          ? worker.role
-                          : '${worker.role} · $shiftName',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    if (hasEntry) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        _summary(entry!),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    width: 8,
+                    height: 56,
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(color: color),
+                      color: color,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  if (hasEntry && !entry!.isOpen) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      formatHours(entry!.breakdown.totalPaid),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          worker.fullName,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          shiftName == null
+                              ? worker.role
+                              : '${worker.role} · $shiftName',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.72),
+                          ),
+                        ),
+                        if (hasEntry) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _summary(entry!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: theme.textTheme.labelSmall
+                              ?.copyWith(color: color),
+                        ),
+                      ),
+                      if (hasEntry && !entry!.isOpen) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          formatHours(entry!.breakdown.totalPaid),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
+              if (!hasEntry || isOpen) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                    ),
+                    onPressed: busy ? null : (hasEntry ? onExit : onEntry),
+                    icon: busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            hasEntry
+                                ? Icons.logout_outlined
+                                : Icons.login_outlined,
+                          ),
+                    label: Text(hasEntry ? 'Marcar salida' : 'Marcar entrada'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

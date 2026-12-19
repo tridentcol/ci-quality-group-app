@@ -199,7 +199,7 @@ class _ShiftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     final effective = effectiveShiftDuration(shift.weekday, shift.weekdayLunch);
     return Card(
       child: Padding(
@@ -285,7 +285,7 @@ class _UnassignedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),

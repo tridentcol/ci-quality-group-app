@@ -45,13 +45,10 @@ class AdminShell extends ConsumerWidget {
       icon: Icons.receipt_long_outlined,
       route: '/admin/sales',
     ),
-    // Caja vive fuera del shell admin (`/cashier`, no `/admin/cashier`),
-    // así que al hacer tap el admin sale del shell. Vuelve con el botón
-    // back del AppBar de la pantalla de caja.
     _AdminNavItem(
       label: 'Caja',
       icon: Icons.point_of_sale_outlined,
-      route: '/cashier',
+      route: '/admin/cashier',
     ),
     _AdminNavItem(
       label: 'Horas',
@@ -63,11 +60,10 @@ class AdminShell extends ConsumerWidget {
       icon: Icons.inventory_2_outlined,
       route: '/admin/material',
     ),
-    // Gastos vive fuera del shell admin (`/expenses`), igual que Caja.
     _AdminNavItem(
       label: 'Gastos',
       icon: Icons.receipt_long_outlined,
-      route: '/expenses',
+      route: '/admin/expenses',
     ),
     _AdminNavItem(
       label: 'Utilidad',
@@ -378,7 +374,8 @@ class _RailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
+    final color =
+        selected ? theme.colorScheme.primary : theme.colorScheme.onSurface;
     final bg = selected
         ? theme.colorScheme.primary.withValues(alpha: 0.1)
         : Colors.transparent;
@@ -396,9 +393,8 @@ class _RailItem extends StatelessWidget {
               vertical: 12,
             ),
             child: Row(
-              mainAxisAlignment: extended
-                  ? MainAxisAlignment.start
-                  : MainAxisAlignment.center,
+              mainAxisAlignment:
+                  extended ? MainAxisAlignment.start : MainAxisAlignment.center,
               children: [
                 Icon(item.icon, color: color, size: 22),
                 if (extended) ...[

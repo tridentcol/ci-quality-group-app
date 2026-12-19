@@ -63,11 +63,11 @@ class KpiCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     height: 1.2,
                   ),
                 ),
@@ -76,7 +76,7 @@ class KpiCard extends StatelessWidget {
                 Icon(
                   Icons.chevron_right,
                   size: 16,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
             ],
           ),
@@ -99,7 +99,7 @@ class KpiCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ],
@@ -154,7 +154,7 @@ class KpiCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.55),
+                          .withValues(alpha: 0.72),
                     ),
                   ),
                 ],
@@ -179,7 +179,7 @@ class KpiCard extends StatelessWidget {
             const SizedBox(width: 6),
             Icon(
               Icons.chevron_right,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ],
         ],

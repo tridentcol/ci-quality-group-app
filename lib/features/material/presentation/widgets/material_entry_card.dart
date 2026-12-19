@@ -87,7 +87,7 @@ class MaterialEntryCard extends StatelessWidget {
                     Text(
                       formatDateTime(entry.date),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],

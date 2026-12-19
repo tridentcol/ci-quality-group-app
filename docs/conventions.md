@@ -266,3 +266,25 @@ navegar a otra:
 
 Cada vista abre con lo esencial a la vista, sin scroll. Si la lista es
 la protagonista, abre directo en el buscador (`SearchFilterHeader`).
+
+## Navegación, acciones y accesibilidad (auditoría 2026-12)
+
+- **Barra inferior de módulos** (`ModuleBottomBar`): en cada pantalla de módulo
+  (Ventas, Caja, Horas, Material, Gastos) para quien tiene varios y no es admin.
+  El admin usa su menú lateral; Caja y Gastos viven dentro de su shell
+  (`/admin/cashier`, `/admin/expenses`).
+- **Barra superior**: título + a lo sumo una o dos acciones del módulo +
+  `AccountMenuButton` (cuenta, tema y cerrar sesión en un solo icono).
+- **Acción frecuente a un toque**: en la lista, no solo en el detalle (Cobrar,
+  Marcar entrada/salida). La acción principal de un detalle va arriba.
+- **Formularios**: obligatorios marcados con `*` y la leyenda "* Obligatorio";
+  total y botón de guardar fijos abajo (`bottomNavigationBar`); lo opcional
+  plegado ("Más datos"); la foto obligatoria antes que lo opcional.
+- **Ancho**: `CenteredContent` (760 formularios y detalles, 960 listas) para
+  pantallas anchas.
+- **Letra grande**: probar siempre al 150 %. Nada de dos campos lado a lado con
+  etiquetas largas (usa `_TwoFields`-style: apilar con letra grande), pestañas
+  desplazables y cabeceras en `Wrap`.
+- **Zonas táctiles**: mínimo 48 dp (chips y botones). **Contraste** de texto
+  pequeño ≥ 4,5:1: usa `onSurface` con alpha ≥ 0,7 para texto secundario.
+

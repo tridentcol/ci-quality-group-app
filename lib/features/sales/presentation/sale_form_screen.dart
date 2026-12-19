@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -156,9 +157,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     // formulario — el usuario escribe los datos a mano como siempre.
     ({String? document, String? phone}) info;
     try {
-      info = await ref
-          .read(salesRepositoryProvider)
-          .latestClientInfoFor(provider);
+      info =
+          await ref.read(salesRepositoryProvider).latestClientInfoFor(provider);
     } catch (_) {
       return;
     }
@@ -169,13 +169,15 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     // el usuario escribió algo propio mientras la consulta viajaba,
     // respetarlo.
     if (_ownsAutofill(_docNumberCtrl, _autofilledDoc)) {
-      _autofilledDoc = _applyAutofill(_docNumberCtrl, _autofilledDoc, info.document);
+      _autofilledDoc =
+          _applyAutofill(_docNumberCtrl, _autofilledDoc, info.document);
       // Con el valor ya puesto, se quita el aviso de "obligatorio" que
       // hubiera quedado de antes (la validación corre al perder el foco).
       if (info.document != null) _docFieldKey.currentState?.validate();
     }
     if (_ownsAutofill(_phoneCtrl, _autofilledPhone)) {
-      _autofilledPhone = _applyAutofill(_phoneCtrl, _autofilledPhone, info.phone);
+      _autofilledPhone =
+          _applyAutofill(_phoneCtrl, _autofilledPhone, info.phone);
     }
   }
 
@@ -300,10 +302,9 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
 
     // Comisionista: normalizamos vacío/whitespace a null para que el
     // bucket "Bodega" del tracking no se ensucie con cadenas vacías.
-    final commissionAgentValue =
-        (_commissionAgent?.trim().isNotEmpty ?? false)
-            ? _commissionAgent!.trim()
-            : null;
+    final commissionAgentValue = (_commissionAgent?.trim().isNotEmpty ?? false)
+        ? _commissionAgent!.trim()
+        : null;
 
     // Toda venta nueva entra al flujo de caja: arranca en `generada`,
     // sin método de pago, sin destino de transferencia, sin payerName.
@@ -315,9 +316,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     // form): el caso "delegación se desactivó mientras llenaba" debe
     // dropear los datos de pago en silencio y dejarle al cajero el
     // cobro. Si quedó activa, validamos el draft del usuario.
-    final delegationAtSubmit =
-        ref.read(salesDelegationProvider).valueOrNull ??
-            SalesDelegation.inactive();
+    final delegationAtSubmit = ref.read(salesDelegationProvider).valueOrNull ??
+        SalesDelegation.inactive();
     final acceptingPayment = !_isEdit &&
         profile.usesCashDelegation &&
         delegationAtSubmit.isCurrentlyActive;
@@ -353,9 +353,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             date: _date,
             documentType: _documentType,
             documentNumber: _docNumberCtrl.text.trim(),
-            clientPhone: _phoneCtrl.text.trim().isEmpty
-                ? null
-                : _phoneCtrl.text.trim(),
+            clientPhone:
+                _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
             clearClientPhone: _phoneCtrl.text.trim().isEmpty,
             providerName: _provider!,
             items: saleItems,
@@ -401,7 +400,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
         var deliveryUrls = <String>[];
         if (deliveredOnCreate && delivery!.newPhotos.isNotEmpty) {
           try {
-            deliveryUrls = await repo.uploadPhotos(saleRef.id, delivery.newPhotos);
+            deliveryUrls =
+                await repo.uploadPhotos(saleRef.id, delivery.newPhotos);
           } catch (e) {
             await repo.deletePhotosByUrl(photoUrls);
             _setError(
@@ -416,9 +416,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             date: _date,
             documentType: _documentType,
             documentNumber: _docNumberCtrl.text.trim(),
-            clientPhone: _phoneCtrl.text.trim().isEmpty
-                ? null
-                : _phoneCtrl.text.trim(),
+            clientPhone:
+                _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
             providerName: _provider!,
             items: saleItems,
             paymentMethod: paymentMethodValue,
@@ -494,153 +493,160 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     // Mantener montada la sección si la delegación está activa O si el
     // usuario ya tipeó algo (para no destruirle los datos cuando admin
     // desactiva mid-form — el banner le explica que no se guardarán).
-    final showPaymentSection = eligibleForDelegationPayment &&
-        (delegationActive || _didFillPayment);
+    final showPaymentSection =
+        eligibleForDelegationPayment && (delegationActive || _didFillPayment);
     final paymentSectionEnabled =
         eligibleForDelegationPayment && delegationActive;
-    final showDeactivatedBanner = eligibleForDelegationPayment &&
-        !delegationActive &&
-        _didFillPayment;
+    final showDeactivatedBanner =
+        eligibleForDelegationPayment && !delegationActive && _didFillPayment;
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Editar venta' : 'Nueva venta'),
         actions: const [ThemeModeIconButton()],
       ),
-      body: AbsorbPointer(
-        absorbing: _saving,
-        child: Form(
-          key: _formKey,
-          autovalidateMode: AutovalidateMode.onUnfocus,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 96 + keyboardInset),
-            children: [
-              if (_isEdit) ...[
-                _ConsecutiveBadge(
-                  consecutive: widget.editingSale!.consecutive,
+      bottomNavigationBar: _SubmitBar(
+        items: _items,
+        loading: _saving,
+        label: _isEdit ? 'Guardar cambios' : 'Registrar venta',
+        onSubmit: _submit,
+      ),
+      body: CenteredContent(
+        maxWidth: 760,
+        child: AbsorbPointer(
+          absorbing: _saving,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + keyboardInset),
+              children: [
+                if (_isEdit) ...[
+                  _ConsecutiveBadge(
+                    consecutive: widget.editingSale!.consecutive,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                const SectionLabel('Datos generales'),
+                const SizedBox(height: 4),
+                Text(
+                  '* Obligatorio',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                _DateField(value: _date, onTap: _pickDate),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _documentType,
+                  decoration:
+                      const InputDecoration(labelText: 'Tipo de documento'),
+                  items: const [
+                    DropdownMenuItem(value: 'Cédula', child: Text('Cédula')),
+                    DropdownMenuItem(value: 'NIT', child: Text('NIT')),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _documentType = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: _docFieldKey,
+                  controller: _docNumberCtrl,
+                  keyboardType: TextInputType.text,
+                  decoration: const InputDecoration(
+                    labelText: 'Número de documento *',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Este campo es obligatorio.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                MasterListField(
+                  listId: 'providers',
+                  label: 'Nombre del cliente *',
+                  initialValue: _provider,
+                  required: true,
+                  onChanged: _onProviderChanged,
+                  helperText:
+                      'Si no existe, escríbelo y queda como sugerencia.',
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]')),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Teléfono (opcional)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _CommissionAgentField(
+                  value: _commissionAgent,
+                  onChanged: (v) => setState(() => _commissionAgent = v),
+                ),
+                const SizedBox(height: 24),
+                ..._buildItemSections(),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _addItem,
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const Text('Agregar otro material'),
                 ),
                 const SizedBox(height: 16),
-              ],
-              const SectionLabel('Datos generales'),
-              const SizedBox(height: 8),
-              _DateField(value: _date, onTap: _pickDate),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _documentType,
-                decoration: const InputDecoration(labelText: 'Tipo de documento'),
-                items: const [
-                  DropdownMenuItem(value: 'Cédula', child: Text('Cédula')),
-                  DropdownMenuItem(value: 'NIT', child: Text('NIT')),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _documentType = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: _docFieldKey,
-                controller: _docNumberCtrl,
-                keyboardType: TextInputType.text,
-                decoration: const InputDecoration(
-                  labelText: 'Número de documento',
+                MultiPhotoPickerField(
+                  // La key evita que el estado de las fotos se pierda cuando
+                  // se agregan o quitan materiales y cambia la posición del
+                  // campo en la lista.
+                  key: const ValueKey('sale-photos'),
+                  label: 'Fotos de la venta (opcional)',
+                  initialUrls: widget.editingSale?.photoUrls ?? const [],
+                  maxPhotos: Sale.maxPhotos,
+                  onChanged: (kept, fresh) {
+                    _keptPhotoUrls = kept;
+                    _newPhotos = fresh;
+                  },
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Este campo es obligatorio.'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              MasterListField(
-                listId: 'providers',
-                label: 'Nombre del cliente',
-                initialValue: _provider,
-                required: true,
-                onChanged: _onProviderChanged,
-                helperText:
-                    'Si no existe, escríbelo y queda como sugerencia.',
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]')),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Teléfono de contacto (opcional)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              _CommissionAgentField(
-                value: _commissionAgent,
-                onChanged: (v) => setState(() => _commissionAgent = v),
-              ),
-              const SizedBox(height: 24),
-              ..._buildItemSections(),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _addItem,
-                icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Agregar otro material'),
-              ),
-              const SizedBox(height: 16),
-              _TotalCard(items: _items),
-              const SizedBox(height: 16),
-              MultiPhotoPickerField(
-                // La key evita que el estado de las fotos se pierda cuando
-                // se agregan o quitan materiales y cambia la posición del
-                // campo en la lista.
-                key: const ValueKey('sale-photos'),
-                label: 'Fotos de la venta (opcional)',
-                initialUrls: widget.editingSale?.photoUrls ?? const [],
-                maxPhotos: Sale.maxPhotos,
-                onChanged: (kept, fresh) {
-                  _keptPhotoUrls = kept;
-                  _newPhotos = fresh;
-                },
-              ),
-              const SizedBox(height: 16),
-              DeliveryEditor(
-                key: const ValueKey('sale-delivery'),
-                initialDelivered: widget.editingSale?.isDelivered ?? false,
-                initialAt: widget.editingSale?.deliveredAt,
-                initialUrls: widget.editingSale?.deliveryPhotoUrls ?? const [],
-                onChanged: (d) {
-                  _delivery = d;
-                  // El aviso de "falta la foto" ya no aplica en cuanto hay una.
-                  if (_formError != null && d.error == null && mounted) {
-                    setState(() => _formError = null);
-                  }
-                },
-              ),
-              if (showPaymentSection) ...[
                 const SizedBox(height: 16),
-                SalePaymentSection(
-                  key: _paymentKey,
-                  enabled: paymentSectionEnabled,
-                  onChanged: () {
-                    final hasInput =
-                        _paymentKey.currentState?.hasInput ?? false;
-                    if (hasInput != _didFillPayment) {
-                      setState(() => _didFillPayment = hasInput);
+                DeliveryEditor(
+                  key: const ValueKey('sale-delivery'),
+                  initialDelivered: widget.editingSale?.isDelivered ?? false,
+                  initialAt: widget.editingSale?.deliveredAt,
+                  initialUrls:
+                      widget.editingSale?.deliveryPhotoUrls ?? const [],
+                  onChanged: (d) {
+                    _delivery = d;
+                    // El aviso de "falta la foto" ya no aplica en cuanto hay una.
+                    if (_formError != null && d.error == null && mounted) {
+                      setState(() => _formError = null);
                     }
                   },
                 ),
+                if (showPaymentSection) ...[
+                  const SizedBox(height: 16),
+                  SalePaymentSection(
+                    key: _paymentKey,
+                    enabled: paymentSectionEnabled,
+                    onChanged: () {
+                      final hasInput =
+                          _paymentKey.currentState?.hasInput ?? false;
+                      if (hasInput != _didFillPayment) {
+                        setState(() => _didFillPayment = hasInput);
+                      }
+                    },
+                  ),
+                ],
+                if (showDeactivatedBanner) ...[
+                  const SizedBox(height: 12),
+                  const _DelegationDeactivatedBanner(),
+                ],
+                if (_formError != null) ...[
+                  const SizedBox(height: 16),
+                  FormErrorBanner(message: _formError!),
+                ],
               ],
-              if (showDeactivatedBanner) ...[
-                const SizedBox(height: 12),
-                const _DelegationDeactivatedBanner(),
-              ],
-              if (_formError != null) ...[
-                const SizedBox(height: 16),
-                FormErrorBanner(message: _formError!),
-              ],
-              const SizedBox(height: 24),
-              LoadingButton(
-                onPressed: _submit,
-                loading: _saving,
-                label: _isEdit ? 'Guardar cambios' : 'Registrar venta',
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -694,8 +700,7 @@ class _ItemFormState {
   final TextEditingController quantityCtrl;
   final TextEditingController unitPriceCtrl;
 
-  num get quantity =>
-      num.tryParse(quantityCtrl.text.replaceAll(',', '.')) ?? 0;
+  num get quantity => num.tryParse(quantityCtrl.text.replaceAll(',', '.')) ?? 0;
 
   num get unitPrice =>
       num.tryParse(unitPriceCtrl.text.replaceAll(',', '.')) ?? 0;
@@ -752,8 +757,11 @@ class _ItemSection extends ConsumerWidget {
           if (showHeader)
             Row(
               children: [
-                Icon(Icons.inventory_2_outlined,
-                    size: 18, color: theme.colorScheme.primary,),
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   'Material ${index + 1}',
@@ -804,7 +812,7 @@ class _ItemSection extends ConsumerWidget {
             ),
           MasterListField(
             listId: 'units',
-            label: 'Unidad de medida',
+            label: 'Unidad de medida *',
             initialValue: state.unit,
             required: true,
             allowSuggestions: false,
@@ -814,7 +822,7 @@ class _ItemSection extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 12),
-          Row(
+          _TwoFields(
             children: [
               Expanded(
                 child: TextFormField(
@@ -825,13 +833,12 @@ class _ItemSection extends ConsumerWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
                   decoration: InputDecoration(
-                    labelText: 'Cantidad',
+                    labelText: 'Cantidad *',
                     helperText: state.unit,
                   ),
                   validator: _validatePositiveNumber,
                 ),
               ),
-              const SizedBox(width: 12),
               Expanded(
                 child: TextFormField(
                   controller: state.unitPriceCtrl,
@@ -841,7 +848,7 @@ class _ItemSection extends ConsumerWidget {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
                   decoration: const InputDecoration(
-                    labelText: 'Valor unitario',
+                    labelText: 'Valor unitario *',
                     prefixText: r'$ ',
                   ),
                   validator: _validatePositiveNumber,
@@ -856,15 +863,17 @@ class _ItemSection extends ConsumerWidget {
                 Listenable.merge([state.quantityCtrl, state.unitPriceCtrl]),
             builder: (_, __) {
               final q = num.tryParse(
-                  state.quantityCtrl.text.replaceAll(',', '.'),);
+                state.quantityCtrl.text.replaceAll(',', '.'),
+              );
               final p = num.tryParse(
-                  state.unitPriceCtrl.text.replaceAll(',', '.'),);
+                state.unitPriceCtrl.text.replaceAll(',', '.'),
+              );
               final subtotal = (q != null && p != null) ? q * p : null;
               return Align(
                 alignment: Alignment.centerRight,
                 child: Text(
                   subtotal == null
-                      ? 'Subtotal: pendiente'
+                      ? 'Subtotal: por calcular'
                       : 'Subtotal: ${formatCop(subtotal)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
@@ -949,10 +958,20 @@ class _DateField extends StatelessWidget {
 /// Card que muestra el total de la venta. Escucha los controllers de
 /// TODOS los items vía ListenableBuilder para recomputar sin disparar
 /// rebuild del Scaffold entero.
-class _TotalCard extends StatelessWidget {
-  const _TotalCard({required this.items});
+/// Barra fija abajo: el total siempre a la vista y el botón de guardar sin
+/// tener que bajar hasta el final del formulario.
+class _SubmitBar extends StatelessWidget {
+  const _SubmitBar({
+    required this.items,
+    required this.loading,
+    required this.label,
+    required this.onSubmit,
+  });
 
   final List<_ItemFormState> items;
+  final bool loading;
+  final String label;
+  final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -963,61 +982,106 @@ class _TotalCard extends StatelessWidget {
         ..add(i.quantityCtrl)
         ..add(i.unitPriceCtrl);
     }
-    return ListenableBuilder(
-      listenable: Listenable.merge(controllers),
-      builder: (context, _) {
-        num total = 0;
-        var allFilled = true;
-        for (final i in items) {
-          final q = num.tryParse(i.quantityCtrl.text.replaceAll(',', '.'));
-          final p = num.tryParse(i.unitPriceCtrl.text.replaceAll(',', '.'));
-          if (q == null || p == null) {
-            allFilled = false;
-            continue;
-          }
-          total += q * p;
-        }
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: theme.colorScheme.primary.withValues(alpha: 0.3),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.calculate_outlined, color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Valor total',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.primary,
+    return Material(
+      elevation: 8,
+      color: theme.colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: ListenableBuilder(
+            listenable: Listenable.merge(controllers),
+            builder: (context, _) {
+              num total = 0;
+              var allFilled = true;
+              for (final i in items) {
+                final q =
+                    num.tryParse(i.quantityCtrl.text.replaceAll(',', '.'));
+                final p =
+                    num.tryParse(i.unitPriceCtrl.text.replaceAll(',', '.'));
+                if (q == null || p == null) {
+                  allFilled = false;
+                  continue;
+                }
+                total += q * p;
+              }
+              return Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      label: !allFilled && total == 0
+                          ? 'Valor total por calcular'
+                          : 'Valor total ${formatCop(total)}',
+                      child: ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Valor total',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                !allFilled && total == 0
+                                    ? 'Por calcular'
+                                    : formatCop(total),
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        !allFilled && total == 0
-                            ? 'Pendiente'
-                            : formatCop(total),
-                        style: theme.textTheme.headlineSmall,
-                      ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LoadingButton(
+                      onPressed: onSubmit,
+                      loading: loading,
+                      label: label,
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+/// Dos campos lado a lado; con letra grande pasan uno encima del otro para
+/// que las etiquetas no se corten.
+class _TwoFields extends StatelessWidget {
+  const _TwoFields({required this.children});
+
+  /// Exactamente dos `Expanded`.
+  final List<Expanded> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = MediaQuery.textScalerOf(context).scale(14) > 16.5;
+    if (!big) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [children[0], const SizedBox(width: 12), children[1]],
+      );
+    }
+    return Column(
+      children: [
+        children[0].child,
+        const SizedBox(height: 12),
+        children[1].child,
+      ],
     );
   }
 }
@@ -1136,12 +1200,9 @@ class _CommissionAgentField extends ConsumerWidget {
           value: _bodegaSentinel,
           child: Text('Bodega (venta directa)'),
         ),
-        for (final a in options)
-          DropdownMenuItem(value: a, child: Text(a)),
+        for (final a in options) DropdownMenuItem(value: a, child: Text(a)),
       ],
-      onChanged: (v) =>
-          onChanged(v == null || v == _bodegaSentinel ? null : v),
+      onChanged: (v) => onChanged(v == null || v == _bodegaSentinel ? null : v),
     );
   }
 }
-

@@ -165,7 +165,7 @@ class _DelegationPaymentRow extends StatelessWidget {
                   Icon(
                     Icons.chevron_right,
                     color:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                        theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ],
               ),

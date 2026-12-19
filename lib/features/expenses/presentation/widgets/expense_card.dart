@@ -63,7 +63,7 @@ class ExpenseCard extends StatelessWidget {
                       formatDate(expense.date),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.5),
+                            .withValues(alpha: 0.72),
                       ),
                     ),
                   ],

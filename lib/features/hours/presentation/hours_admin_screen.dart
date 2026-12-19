@@ -164,11 +164,15 @@ class _HoursAdminScreenState extends ConsumerState<HoursAdminScreen> {
                 ),
                 if (filtered.isEmpty)
                   const SliverToBoxAdapter(
-                    child: EmptyState(
-                      icon: Icons.schedule_outlined,
-                      title: 'Sin registros en el rango',
-                      message:
-                          'Cambia el rango o crea una entrada manual con el botón inferior.',
+                    child: Padding(
+                      // Espacio para que el botón flotante no tape el texto.
+                      padding: EdgeInsets.only(bottom: 96),
+                      child: EmptyState(
+                        icon: Icons.schedule_outlined,
+                        title: 'Sin registros en el rango',
+                        message:
+                            'Cambia el rango o crea una entrada manual con el botón "Entrada manual".',
+                      ),
                     ),
                   )
                 else
@@ -248,7 +252,7 @@ class _HoursEntryCard extends StatelessWidget {
                       '${entry.checkOut != null ? " – ${formatTime(entry.checkOut!)}" : ""}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],

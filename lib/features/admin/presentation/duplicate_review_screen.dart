@@ -569,7 +569,7 @@ class _ClusterCard extends StatelessWidget {
                             '${salesAffected == 1 ? '' : 'n'}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.65),
+                                  .withValues(alpha: 0.72),
                             ),
                           )
                         else if (skipped)
@@ -577,7 +577,7 @@ class _ClusterCard extends StatelessWidget {
                             'Marcado como NO duplicado',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.65),
+                                  .withValues(alpha: 0.72),
                               fontStyle: FontStyle.italic,
                             ),
                           ),
@@ -626,7 +626,7 @@ class _ClusterCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: skipped
                         ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     visualDensity: VisualDensity.compact,
                   ),
                 ),
@@ -686,7 +686,7 @@ class _ItemRow extends StatelessWidget {
                   'Importada de una venta · sin formalizar',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurface
-                        .withValues(alpha: 0.55),
+                        .withValues(alpha: 0.72),
                   ),
                 ),
               )
@@ -821,7 +821,7 @@ class _Stat extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
             maxLines: 2,
           ),
@@ -862,7 +862,7 @@ class _LoadingState extends StatelessWidget {
             Text(
               'Importando nombres de ventas + comparando spelling',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
               textAlign: TextAlign.center,
             ),

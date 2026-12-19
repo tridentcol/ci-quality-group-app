@@ -453,7 +453,7 @@ class _NoEntryView extends StatelessWidget {
               'Puedes ajustarla después.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
             const SizedBox(height: 16),
@@ -593,7 +593,7 @@ class _TimeBlock extends StatelessWidget {
             Text(
               label,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
             const SizedBox(height: 2),
@@ -630,7 +630,7 @@ class _EditableHint extends StatelessWidget {
           Icon(
             stillEditable ? Icons.timer_outlined : Icons.lock_outline,
             size: 18,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
           const SizedBox(width: 8),
           Expanded(

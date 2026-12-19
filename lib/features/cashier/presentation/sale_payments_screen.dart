@@ -326,7 +326,7 @@ class _PaymentsTimeline extends StatelessWidget {
           child: Text(
             'Aún no hay abonos registrados.',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
         ),
@@ -446,7 +446,7 @@ class _PaymentCard extends ConsumerWidget {
                   : 'Registrado por ${payment.registeredByName} · '
                       '${formatDateTime(payment.registeredAt)}',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
             if (payment.notes != null && payment.notes!.isNotEmpty) ...[
@@ -551,7 +551,7 @@ class _Metric extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         const SizedBox(height: 2),
@@ -576,7 +576,7 @@ class _FinancialPill extends StatelessWidget {
     final theme = Theme.of(context);
     final (color, label) = switch (status) {
       SaleFinancialStatus.pending => (
-          theme.colorScheme.onSurface.withValues(alpha: 0.55),
+          theme.colorScheme.onSurface.withValues(alpha: 0.72),
           'Pendiente',
         ),
       SaleFinancialStatus.partiallyPaid =>

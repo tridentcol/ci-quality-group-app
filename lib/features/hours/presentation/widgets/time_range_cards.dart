@@ -79,7 +79,7 @@ class OrdinaryRangeCard extends StatelessWidget {
                   Icon(
                     Icons.arrow_forward,
                     size: 16,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                   const SizedBox(width: 8),
                   TimeChip(label: 'Salida', minutes: range.endMinutes),
@@ -90,7 +90,7 @@ class OrdinaryRangeCard extends StatelessWidget {
                 Text(
                   helper!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ),
               ],
@@ -150,7 +150,7 @@ class LunchRangeCard extends StatelessWidget {
                         Icons.arrow_forward,
                         size: 16,
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                       const SizedBox(width: 8),
                       TimeChip(label: 'Fin', minutes: range!.endMinutes),
@@ -171,7 +171,7 @@ class LunchRangeCard extends StatelessWidget {
                 child: Text(
                   'Sin descuento de almuerzo este día.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ),
               ),
@@ -208,7 +208,7 @@ class TimeChip extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
           Text(

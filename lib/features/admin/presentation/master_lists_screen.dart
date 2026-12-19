@@ -123,7 +123,7 @@ class _MasterListsScreenState extends ConsumerState<MasterListsScreen> {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurface
-                                            .withValues(alpha: 0.65),
+                                            .withValues(alpha: 0.72),
                                       ),
                                 ),
                               ],

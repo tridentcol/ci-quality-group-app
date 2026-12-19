@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -214,103 +215,123 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       appBar: AppBar(
         title: Text(_isEditing ? 'Editar gasto' : 'Nuevo gasto'),
       ),
-      body: AbsorbPointer(
-        absorbing: _submitting,
-        child: Form(
-          key: _formKey,
-          autovalidateMode: AutovalidateMode.onUnfocus,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Fecha',
-                    suffixIcon: Icon(Icons.calendar_today_outlined),
+      bottomNavigationBar: Material(
+        elevation: 8,
+        color: theme.colorScheme.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: FilledButton(
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    )
+                  : Text(_isEditing ? 'Guardar cambios' : 'Registrar gasto'),
+            ),
+          ),
+        ),
+      ),
+      body: CenteredContent(
+        maxWidth: 760,
+        child: AbsorbPointer(
+          absorbing: _submitting,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                Text(
+                  '* Obligatorio',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Fecha',
+                      suffixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                    child: Text(formatDate(_date)),
                   ),
-                  child: Text(formatDate(_date)),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _descriptionCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Descripción',
-                  hintText: 'Ej. Arreglo de llantas camión',
-                ),
-                maxLines: 2,
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Escribe una descripción.'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _amountCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Monto',
-                  prefixText: r'$ ',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) {
-                  final n = num.tryParse((v ?? '').trim());
-                  if (n == null || n <= 0) return 'Ingresa un monto mayor a 0.';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              MasterListField(
-                listId: 'expense_categories',
-                label: 'Categoría (opcional)',
-                initialValue: _category,
-                onChanged: (v) => setState(() => _category = v),
-              ),
-              const SizedBox(height: 16),
-              MasterListField(
-                listId: 'expense_payers',
-                label: 'Quién pagó',
-                required: true,
-                initialValue: _paidBy,
-                onChanged: (v) => setState(() => _paidBy = v),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _notesCtrl,
-                decoration: const InputDecoration(labelText: 'Notas (opcional)'),
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              const SizedBox(height: 24),
-              _buildPhotoSection(context),
-              if (_error != null) ...[
                 const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                TextFormField(
+                  controller: _descriptionCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción *',
+                    hintText: 'Ej. Arreglo de llantas camión',
                   ),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Escribe una descripción.'
+                      : null,
                 ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _amountCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Monto *',
+                    prefixText: r'$ ',
+                  ),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  validator: (v) {
+                    final n = num.tryParse((v ?? '').trim());
+                    if (n == null || n <= 0) {
+                      return 'Ingresa un monto mayor a 0.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                MasterListField(
+                  listId: 'expense_categories',
+                  label: 'Categoría (opcional)',
+                  initialValue: _category,
+                  onChanged: (v) => setState(() => _category = v),
+                ),
+                const SizedBox(height: 16),
+                MasterListField(
+                  listId: 'expense_payers',
+                  label: 'Quién pagó *',
+                  required: true,
+                  initialValue: _paidBy,
+                  onChanged: (v) => setState(() => _paidBy = v),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _notesCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Notas (opcional)'),
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+                const SizedBox(height: 24),
+                _buildPhotoSection(context),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ],
               ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      )
-                    : Text(_isEditing ? 'Guardar cambios' : 'Registrar gasto'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

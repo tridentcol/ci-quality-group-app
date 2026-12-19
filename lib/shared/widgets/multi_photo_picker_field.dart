@@ -115,7 +115,7 @@ class _MultiPhotoPickerFieldState extends State<MultiPhotoPickerField> {
             Text(
               '$_total/${widget.maxPhotos}',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ],
@@ -206,7 +206,7 @@ class _MultiPhotoPickerFieldState extends State<MultiPhotoPickerField> {
               'Llegaste al máximo de ${widget.maxPhotos} fotos. Quita una '
               'para agregar otra.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ),

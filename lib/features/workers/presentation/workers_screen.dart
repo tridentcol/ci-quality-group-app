@@ -237,7 +237,7 @@ class _WorkerCard extends StatelessWidget {
                               color: worker.active
                                   ? theme.colorScheme.onSurface
                                   : theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.5),
+                                      .withValues(alpha: 0.72),
                             ),
                           ),
                         ),
@@ -261,7 +261,7 @@ class _WorkerCard extends StatelessWidget {
                       '${worker.role} · CC ${worker.idNumber}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],

@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,18 +40,21 @@ class SaleDetailScreen extends ConsumerWidget {
         title: const Text('Detalle de venta'),
         actions: const [ThemeModeIconButton()],
       ),
-      body: saleAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => AppErrorView(
-          error: e,
-          onRetry: () => ref.invalidate(saleByIdProvider(saleId)),
+      body: CenteredContent(
+        maxWidth: 760,
+        child: saleAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => AppErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(saleByIdProvider(saleId)),
+          ),
+          data: (sale) {
+            if (sale == null) {
+              return const Center(child: Text('Esta venta ya no existe.'));
+            }
+            return _SaleDetailBody(sale: sale);
+          },
         ),
-        data: (sale) {
-          if (sale == null) {
-            return const Center(child: Text('Esta venta ya no existe.'));
-          }
-          return _SaleDetailBody(sale: sale);
-        },
       ),
     );
   }
@@ -134,9 +138,11 @@ class _SaleDetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final canEdit = _canEdit(ref);
-    final isAdmin = ref.watch(currentProfileProvider.select(
-      (a) => a.valueOrNull?.isAdmin ?? false,
-    ),);
+    final isAdmin = ref.watch(
+      currentProfileProvider.select(
+        (a) => a.valueOrNull?.isAdmin ?? false,
+      ),
+    );
 
     // Sales no ve nada financiero. El admin sí — payment breakdown,
     // método de pago, destino, etc. Esto NO incluye paidAmount /
@@ -162,6 +168,18 @@ class _SaleDetailBody extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _StateHeader(sale: sale),
         ),
+        // La acción de entregar va arriba, a la vista, no al final de todo.
+        if (sale.delivery != null) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _DeliveryCard(
+              sale: sale,
+              onEdit:
+                  _canDeliver(ref) ? () => _editDelivery(context, ref) : null,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -170,9 +188,10 @@ class _SaleDetailBody extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _Row(label: 'Tipo de documento', value: sale.documentType),
                   _Row(
-                      label: 'Número de documento', value: sale.documentNumber,),
+                    label: 'Documento',
+                    value: '${sale.documentType} ${sale.documentNumber}',
+                  ),
                   _Row(label: 'Cliente', value: sale.providerName),
                   if (sale.clientPhone?.trim().isNotEmpty ?? false)
                     _Row(label: 'Teléfono', value: sale.clientPhone!),
@@ -210,14 +229,18 @@ class _SaleDetailBody extends ConsumerWidget {
                       _Row(label: 'Quién recibe', value: sale.payerName),
                   ],
                   const Divider(height: 24),
-                  _Row(label: 'Registrada por', value: sale.createdByName),
-                  _Row(
-                      label: 'Registrada el',
-                      value: formatDateTime(sale.createdAt),),
-                  if (sale.updatedAt != null)
-                    _Row(
-                        label: 'Última edición',
-                        value: formatDateTime(sale.updatedAt!),),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Registrada por ${sale.createdByName} · '
+                      '${formatDateTime(sale.createdAt)}'
+                      '${sale.updatedAt == null ? '' : ' · editada ${formatDateTime(sale.updatedAt!)}'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ),
                   if (sale.editableUntil != null && !isAdmin)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -228,7 +251,7 @@ class _SaleDetailBody extends ConsumerWidget {
                             : 'Ya pasó la ventana de edición. Solo el admin puede modificar.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.6),
+                              .withValues(alpha: 0.72),
                         ),
                       ),
                     ),
@@ -237,18 +260,6 @@ class _SaleDetailBody extends ConsumerWidget {
             ),
           ),
         ),
-        if (sale.delivery != null) ...[
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _DeliveryCard(
-              sale: sale,
-              onEdit: _canDeliver(ref)
-                  ? () => _editDelivery(context, ref)
-                  : null,
-            ),
-          ),
-        ],
         // Registro fotográfico: lo ve cualquiera que pueda abrir la venta
         // (ventas, caja, auditoría).
         if (sale.photoUrls.isNotEmpty) ...[
@@ -388,7 +399,7 @@ class _DeliveryCard extends StatelessWidget {
                 'Cada material entregado quedó como salida en Control de '
                 'material.',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
               ),
             ],
@@ -641,8 +652,7 @@ class _PaymentBreakdownCard extends StatelessWidget {
                           amount: cash,
                           percent: cashPct.toDouble(),
                         ),
-                      if (cash > 0 && transfer > 0)
-                        const SizedBox(height: 8),
+                      if (cash > 0 && transfer > 0) const SizedBox(height: 8),
                       if (transfer > 0)
                         _BreakdownRow(
                           color: transferColor,
@@ -700,8 +710,7 @@ class _BreakdownRow extends StatelessWidget {
               Text(
                 label,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color:
-                      theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
               ),
               Text(
@@ -831,7 +840,7 @@ class _Row extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ),
@@ -882,8 +891,8 @@ class _ItemsBlock extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color:
-                  theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -931,8 +940,7 @@ class _DelegationPaymentReceiptCard extends ConsumerWidget {
     final paymentsAsync = ref.watch(paymentsBySaleProvider(saleId));
     final payments = paymentsAsync.valueOrNull;
     if (payments == null) return const SizedBox.shrink();
-    final delegation =
-        payments.where((p) => p.createdViaDelegation).toList();
+    final delegation = payments.where((p) => p.createdViaDelegation).toList();
     if (delegation.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     const accent = Color(0xFFE6A100);
@@ -1037,7 +1045,7 @@ class _DelegationReceiptBlock extends StatelessWidget {
             'Registrado por ${payment.registeredByName} · '
             '${formatDateTime(payment.registeredAt)}',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
         ),

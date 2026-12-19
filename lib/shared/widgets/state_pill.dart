@@ -54,7 +54,7 @@ class StatePill extends StatelessWidget {
         SaleState.enProceso => (theme.colorScheme.primary, 'En proceso'),
         SaleState.procesada => (const Color(0xFF2E7D32), 'Procesada'),
         SaleState.cancelada => (
-            theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            theme.colorScheme.onSurface.withValues(alpha: 0.72),
             'Cancelada',
           ),
       };

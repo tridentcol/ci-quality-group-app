@@ -466,7 +466,7 @@ class _PermissionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -558,7 +558,7 @@ class _ModuleAccessRow extends StatelessWidget {
         Text(
           module.description,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         const SizedBox(height: 6),

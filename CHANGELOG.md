@@ -7,15 +7,28 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Unreleased]
+## [1.11.0+27] — 2026-12-19
 
-### Agregado
+### Mejoras de navegación y accesibilidad (auditoría de UX)
+- **Barra inferior de módulos** (Ventas, Caja, Horas, Material, Gastos) para quien tiene varios; ya no hay que volver al menú de módulos para cambiar.
+- **Barras superiores más limpias:** Tema y Cerrar sesión pasan a un solo menú de cuenta; los títulos ya no se cortan.
+- **Acciones a un toque:** botón **Cobrar** en cada tarjeta de Caja; **Marcar entrada / salida** directo en la lista de Horas; la tarjeta de entrega va arriba en el detalle de la venta.
+- **Administrador:** Caja y Gastos viven dentro del menú lateral (sin la flecha "volver al panel").
+- **Letra grande:** pestañas de Caja que se desplazan en vez de montarse, fechas y chips que ya no se cortan, cantidad y valor unitario apilados.
+- **Zonas táctiles de 48 dp** en los chips de rango y mejor contraste en etiquetas y textos de ayuda.
+- **Formularios:** obligatorios marcados con *; el total y el botón de guardar quedan fijos abajo; en el ingreso de material la foto obligatoria va arriba y lo opcional plegado en "Más datos".
+- **Web ancha:** formularios, detalles y listas con ancho máximo centrado.
+- El cobro muestra lo que falta por cobrar (sin repetir el total) y las tarjetas de Caja solo muestran el estado de pago desde que se procesan.
+
+### Cierre de caja y hora de la venta
+
+#### Agregado
 - **Cierre de caja con detalle.** Cada cierre del historial abre su detalle: resultado del día (vendido − gastos − compras de material), ventas con pago, dinero de ventas de otros días (abono de venta anterior / abono de deuda) en un bloque aparte, cuadre, gastos, material y la actividad completa con quién y a qué hora.
 - **Informe en PDF detallado** (varias páginas) con esas mismas secciones; se descarga desde el detalle o el historial.
 - **Historial de cierres con buscador y filtros** (fecha, persona, nota, cuadre y rango de fechas).
 - **Hora de la venta** bajo la fecha en las listas de ventas y de caja, tomada al registrarla en horario de Colombia.
 
-### Cambiado
+#### Cambiado
 - En el cierre solo cuentan las ventas del día con pago total o parcial; las sin pago se informan aparte.
 - **El cierre de caja ahora es una pestaña de la propia pantalla de Caja** ("Cierre"), ya no está en Configuración.
 - **El informe del cierre ya no se envía por correo**: solo se descarga (desde el detalle o el historial). Se quitaron la pantalla "Resumen del cierre" de Configuración y el registro de envío.

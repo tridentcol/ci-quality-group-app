@@ -98,7 +98,7 @@ class BreakdownCard extends StatelessWidget {
                   Icon(
                     Icons.restaurant_outlined,
                     size: 16,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -106,14 +106,14 @@ class BreakdownCard extends StatelessWidget {
                       'Almuerzo descontado',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ),
                   Text(
                     formatHours(breakdown.get(HoursCategory.lunch)),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     ),
                   ),
                 ],

@@ -129,10 +129,14 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: base.colorScheme.error, width: 1.5),
         ),
+        helperMaxLines: 3,
+        errorMaxLines: 3,
         labelStyle: base.textTheme.bodyMedium?.copyWith(
-            color: base.colorScheme.onSurface.withValues(alpha: 0.7),),
+          color: base.colorScheme.onSurface.withValues(alpha: 0.75),
+        ),
         hintStyle: base.textTheme.bodyMedium?.copyWith(
-            color: base.colorScheme.onSurface.withValues(alpha: 0.45),),
+          color: base.colorScheme.onSurface.withValues(alpha: 0.66),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

@@ -121,6 +121,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           (user.isAdmin || !user.permissions.can(AppModule.audit))) {
         return home;
       }
+      // El admin ve Caja y Gastos dentro de su menú lateral (mismo shell que
+      // el resto de pantallas admin), no como pantallas sueltas.
+      if (user.isAdmin && (loc == '/cashier' || loc == '/expenses')) {
+        final q = state.uri.hasQuery ? '?${state.uri.query}' : '';
+        return '/admin${loc == '/cashier' ? '/cashier' : '/expenses'}$q';
+      }
       // El menú de módulos solo es para quien tiene más de un destino.
       if (loc == '/home' && home != '/home') return home;
       return null;
@@ -195,6 +201,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ],
                   ),
                 ],
+              ),
+              GoRoute(
+                path: 'cashier',
+                builder: (_, state) => CashierHomeScreen(
+                  openClosingTab: state.uri.queryParameters['tab'] == 'cierre',
+                ),
+              ),
+              GoRoute(
+                path: 'expenses',
+                builder: (_, __) => const ExpensesListScreen(),
               ),
               GoRoute(
                 path: 'sales',
@@ -277,7 +293,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id/edit',
                     builder: (_, state) => _EditWorkerRoute(
-                        workerId: state.pathParameters['id']!,),
+                      workerId: state.pathParameters['id']!,
+                    ),
                   ),
                 ],
               ),
@@ -613,8 +630,11 @@ class _AuthErrorView extends StatelessWidget {
         children: [
           Icon(icon, size: 48, color: theme.colorScheme.error),
           const SizedBox(height: 12),
-          Text(message,
-              textAlign: TextAlign.center, style: theme.textTheme.bodyMedium,),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: onSignOut,

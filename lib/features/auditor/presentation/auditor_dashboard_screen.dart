@@ -482,7 +482,7 @@ class _AuditorSaleRow extends StatelessWidget {
           '${sale.quantity} ${sale.unit.toLowerCase()} '
           '· ${formatCop(sale.unitPrice)}/u',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         trailing: Text(
@@ -511,7 +511,7 @@ class _NoFilterState extends StatelessWidget {
             Icon(
               Icons.filter_alt_off_outlined,
               size: 56,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
             const SizedBox(height: 16),
             Text(

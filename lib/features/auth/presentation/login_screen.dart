@@ -137,7 +137,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           '¿Olvidaste tu contraseña? Contacta al administrador.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.6),
+                                .withValues(alpha: 0.72),
                           ),
                           textAlign: TextAlign.center,
                         ),

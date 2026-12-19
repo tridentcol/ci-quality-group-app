@@ -426,7 +426,7 @@ class _ItemCard extends StatelessWidget {
             Icon(
               Icons.account_tree_outlined,
               size: 14,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
             const SizedBox(width: 4),
             Text(

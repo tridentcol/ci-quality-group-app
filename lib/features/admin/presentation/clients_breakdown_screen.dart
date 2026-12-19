@@ -208,7 +208,7 @@ class _ClientsBreakdownScreenState
                           'No hay clientes que coincidan con el filtro.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.65),
+                                .withValues(alpha: 0.72),
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -374,7 +374,7 @@ class _ClientRow extends StatelessWidget {
             '${formatDate(stat.firstPurchaseInRange)} – '
             '${formatDate(stat.lastPurchaseInRange)}',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
         ),

@@ -142,7 +142,7 @@ class _CommissionAgentsBreakdownScreenState
                       'Bodega agrupa las ventas directas (sin comisionista).',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -194,7 +194,7 @@ class _AgentRow extends StatelessWidget {
     // Bodega en un tono neutro para diferenciarla visualmente de los
     // comisionistas (que van en el color primario de la marca).
     final barColor =
-        isBodega ? theme.colorScheme.onSurface.withValues(alpha: 0.45)
+        isBodega ? theme.colorScheme.onSurface.withValues(alpha: 0.72)
                  : theme.colorScheme.primary;
     final pctOfMax =
         max == 0 ? 0.0 : (value / max).clamp(0.0, 1.0).toDouble();
@@ -231,7 +231,7 @@ class _AgentRow extends StatelessWidget {
               Text(
                 '${(pctOfTotal * 100).toStringAsFixed(0)}%',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
               ),
             ],

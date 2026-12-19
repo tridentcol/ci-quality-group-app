@@ -56,7 +56,7 @@ enum NotificationType {
         NotificationType.saleCreated => const Color(0xFFE6A100),
         NotificationType.saleProcessed => const Color(0xFF2E7D32),
         NotificationType.saleCanceled =>
-          scheme.onSurface.withValues(alpha: 0.55),
+          scheme.onSurface.withValues(alpha: 0.72),
         NotificationType.saleReturnedToSales => const Color(0xFFE6A100),
         NotificationType.saleMarkedLoss => scheme.error,
         NotificationType.paymentVoided => scheme.error,
@@ -65,7 +65,7 @@ enum NotificationType {
         // excepción.
         NotificationType.delegationActivated => const Color(0xFFE6A100),
         NotificationType.delegationDeactivated =>
-          scheme.onSurface.withValues(alpha: 0.55),
+          scheme.onSurface.withValues(alpha: 0.72),
         NotificationType.paymentDelegationRecorded => const Color(0xFFE6A100),
         NotificationType.materialEntryCreated => const Color(0xFF2E7D32),
         NotificationType.materialExitCreated => const Color(0xFFE6A100),

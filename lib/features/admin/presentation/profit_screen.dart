@@ -297,7 +297,7 @@ class _Line extends StatelessWidget {
     final base = bold ? theme.textTheme.titleSmall : theme.textTheme.bodyMedium;
     final style = base?.copyWith(
       color: color ??
-          (muted ? theme.colorScheme.onSurface.withValues(alpha: 0.55) : null),
+          (muted ? theme.colorScheme.onSurface.withValues(alpha: 0.72) : null),
       fontWeight: bold ? FontWeight.w700 : null,
     );
     return Padding(
@@ -314,7 +314,7 @@ class _Line extends StatelessWidget {
                   Text(
                     hint!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     ),
                   ),
               ],
@@ -377,7 +377,7 @@ class _RowCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                         ),
                       ),
                     ],

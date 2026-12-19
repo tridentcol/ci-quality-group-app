@@ -83,7 +83,7 @@ class UsersScreen extends ConsumerWidget {
             'activación.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
         ),
@@ -162,7 +162,7 @@ class _UserCard extends StatelessWidget {
                       '@${user.username}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                     const SizedBox(height: 8),

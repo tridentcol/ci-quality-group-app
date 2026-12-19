@@ -4,6 +4,10 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!-- Escala normal y sin bloquear el zoom: Flutter, si no encuentra esta
+       etiqueta, pone una con `user-scalable=no`, que impide agrandar la
+       página en el celular (accesibilidad). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="App interna de CI Quality Group para gestión de ventas, control de horas laboradas y reportes.">
   <meta name="theme-color" content="#1F5128" media="(prefers-color-scheme: light)">
@@ -42,7 +46,11 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       height: 100%;
+      /* La app ocupa siempre la ventana completa y se reacomoda sola; el
+         desplazamiento lo maneja Flutter, nunca la página. */
+      overflow: hidden;
       background-color: var(--cqg-bg);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/roles.dart';
@@ -32,18 +33,21 @@ class SaleProcessScreen extends ConsumerWidget {
         title: const Text('Cobro de venta'),
         actions: const [ThemeModeIconButton()],
       ),
-      body: saleAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => AppErrorView(
-          error: e,
-          onRetry: () => ref.invalidate(saleByIdProvider(saleId)),
+      body: CenteredContent(
+        maxWidth: 760,
+        child: saleAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => AppErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(saleByIdProvider(saleId)),
+          ),
+          data: (sale) {
+            if (sale == null) {
+              return const Center(child: Text('Esta venta ya no existe.'));
+            }
+            return _Body(sale: sale);
+          },
         ),
-        data: (sale) {
-          if (sale == null) {
-            return const Center(child: Text('Esta venta ya no existe.'));
-          }
-          return _Body(sale: sale);
-        },
       ),
     );
   }
@@ -58,9 +62,17 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 32),
       children: [
+        // Lo que importa al cobrar es cuánto falta: el total y lo pagado ya
+        // están en la tarjeta de abajo, así que aquí no se repiten.
         HeroBanner(
-          title: '${sale.consecutive} · ${formatDate(sale.date)}',
-          primaryValue: formatCop(sale.totalValue),
+          title: sale.outstandingBalance > 0
+              ? '${sale.consecutive} · Por cobrar'
+              : '${sale.consecutive} · ${formatDate(sale.date)}',
+          primaryValue: formatCop(
+            sale.outstandingBalance > 0
+                ? sale.outstandingBalance
+                : sale.totalValue,
+          ),
           secondary: sale.hasMultipleItems
               ? '${sale.items.length} materiales'
               : '${sale.quantity} ${sale.unit.toLowerCase()} · '
@@ -341,7 +353,8 @@ class _ActionsBarState extends ConsumerState<_ActionsBar> {
                 child: OutlinedButton.icon(
                   onPressed: _busy
                       ? null
-                      : () => _guard(() => _returnToSales(context, ref, profile)),
+                      : () =>
+                          _guard(() => _returnToSales(context, ref, profile)),
                   icon: const Icon(Icons.undo_outlined),
                   label: Text(returnLabel),
                 ),
@@ -600,7 +613,7 @@ class _Row extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ),
@@ -677,9 +690,8 @@ Color _stateColor(SaleState s, ThemeData theme) => switch (s) {
       SaleState.enProceso => theme.colorScheme.primary,
       SaleState.procesada => const Color(0xFF2E7D32),
       SaleState.cancelada =>
-        theme.colorScheme.onSurface.withValues(alpha: 0.55),
+        theme.colorScheme.onSurface.withValues(alpha: 0.72),
     };
-
 
 class _DelegationPaymentDetail extends ConsumerWidget {
   const _DelegationPaymentDetail({required this.sale});
@@ -717,7 +729,7 @@ class _DelegationDetailCard extends StatelessWidget {
     final theme = Theme.of(context);
     final accent = pending
         ? const Color(0xFFE6A100)
-        : theme.colorScheme.onSurface.withValues(alpha: 0.55);
+        : theme.colorScheme.onSurface.withValues(alpha: 0.72);
     final title = pending ? 'Pago a verificar' : 'Pago recibido (delegación)';
     final subtitle = pending
         ? 'Sales registró este pago. Verifica los datos antes de confirmar.'

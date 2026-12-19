@@ -25,7 +25,7 @@ class ClientSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     final materials = client.materials.take(4).toList();
     return Card(
       child: Padding(
@@ -143,7 +143,7 @@ class _Stat extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
           Text(

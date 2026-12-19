@@ -179,7 +179,7 @@ class _SalesSection extends StatelessWidget {
               child: Center(
                 child: Text('Sin ventas en el rango.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),),),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),),),
               ),
             ),
           ),
@@ -336,7 +336,7 @@ class _PayersSummaryCard extends StatelessWidget {
                   ),
                   Icon(
                     Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ],
               ),
@@ -431,7 +431,7 @@ class _CommissionAgentsSummaryCard extends StatelessWidget {
                   ),
                   Icon(
                     Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ],
               ),
@@ -486,7 +486,7 @@ class _CommissionAgentsSummaryCard extends StatelessWidget {
                     Icon(Icons.store_outlined,
                         size: 16,
                         color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6),),
+                            .withValues(alpha: 0.72),),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -652,7 +652,7 @@ class _DonutCard extends StatelessWidget {
                 child: Text(
                   'Sin abonos en el rango.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ),
               )
@@ -767,7 +767,7 @@ class _DonutLegendRow extends StatelessWidget {
               Text(
                 '${percent.toStringAsFixed(0)}%',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
               ),
             ],
@@ -842,7 +842,7 @@ class _HoursSection extends StatelessWidget {
           child: Center(
             child: Text('Sin registros de horas en el rango.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),),),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),),),
           ),
         ),
       );
@@ -1000,7 +1000,7 @@ class _ClientsSummaryCard extends ConsumerWidget {
                 child: Text('Sin clientes activos en el rango.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.6),
+                          .withValues(alpha: 0.72),
                     ),),
               ),
             ),
@@ -1027,7 +1027,7 @@ class _ClientsSummaryCard extends ConsumerWidget {
                       Icon(
                         Icons.chevron_right,
                         color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.5),
+                            .withValues(alpha: 0.72),
                       ),
                     ],
                   ),
@@ -1149,7 +1149,7 @@ class _ClientsSplitTile extends StatelessWidget {
             Text(
               formatCop(revenue),
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ],
@@ -1191,7 +1191,7 @@ class _MaterialsSummaryCard extends StatelessWidget {
                   ),
                   Icon(
                     Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ],
               ),
@@ -1289,7 +1289,7 @@ class _ExpensesSummaryCard extends ConsumerWidget {
                   Icon(
                     Icons.chevron_right,
                     color:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                        theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   ),
                 ],
               );

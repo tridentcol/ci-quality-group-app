@@ -328,7 +328,7 @@ class _NoteBlock extends StatelessWidget {
         children: [
           Icon(Icons.notes,
               size: 16,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),),
           const SizedBox(width: 8),
           Expanded(
             child: Text(text, style: theme.textTheme.bodySmall),
@@ -445,7 +445,7 @@ class _ContextCard extends StatelessWidget {
       children: [
         Icon(icon,
             size: 18,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.65),),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -454,7 +454,7 @@ class _ContextCard extends StatelessWidget {
               Text(
                 label,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                   letterSpacing: 0.4,
                 ),
               ),
@@ -553,7 +553,7 @@ class _HistoryTile extends StatelessWidget {
               Text(
                 '“${entry.note!}”',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface.withValues(alpha: 0.65),
+                  color: scheme.onSurface.withValues(alpha: 0.72),
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -1027,7 +1027,7 @@ class _RangeField extends StatelessWidget {
                     Text(
                       label,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurface.withValues(alpha: 0.6),
+                        color: scheme.onSurface.withValues(alpha: 0.72),
                         letterSpacing: 0.4,
                       ),
                     ),
@@ -1036,7 +1036,7 @@ class _RangeField extends StatelessWidget {
                       value == null ? placeholder : formatDateTime(value!),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: value == null
-                            ? scheme.onSurface.withValues(alpha: 0.55)
+                            ? scheme.onSurface.withValues(alpha: 0.72)
                             : scheme.onSurface,
                         fontWeight:
                             value == null ? FontWeight.normal : FontWeight.w600,
@@ -1046,7 +1046,7 @@ class _RangeField extends StatelessWidget {
                 ),
               ),
               Icon(Icons.edit_outlined,
-                  size: 18, color: scheme.onSurface.withValues(alpha: 0.55),),
+                  size: 18, color: scheme.onSurface.withValues(alpha: 0.72),),
             ],
           ),
         ),

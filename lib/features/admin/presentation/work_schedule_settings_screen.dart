@@ -466,7 +466,7 @@ class _DayPeriodCard extends StatelessWidget {
               'Cualquier hora fuera de la jornada ordinaria se clasifica como '
               'extra diurna o nocturna según estos límites.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ],

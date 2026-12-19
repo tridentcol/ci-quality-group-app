@@ -12,7 +12,7 @@ class PhotoCountBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (count <= 0) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurface.withValues(alpha: 0.6);
+    final color = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

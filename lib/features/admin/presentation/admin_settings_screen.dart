@@ -232,7 +232,7 @@ class _DelegationStatusChip extends StatelessWidget {
     return (
       'Inactiva',
       scheme.surfaceContainerHighest,
-      scheme.onSurface.withValues(alpha: 0.65),
+      scheme.onSurface.withValues(alpha: 0.72),
       Icons.lock_outline,
     );
   }

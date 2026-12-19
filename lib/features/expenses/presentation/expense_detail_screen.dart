@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -51,121 +52,125 @@ class ExpenseDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Gasto de bodega')),
-      body: expenseAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: ${friendlyError(e)}')),
-        data: (expense) {
-          if (expense == null) {
-            return const Center(child: Text('Gasto no encontrado.'));
-          }
-          final profile = ref.watch(currentProfileProvider).valueOrNull;
-          final isAdmin = profile?.isAdmin ?? false;
-          // Admin edita sin ventana de tiempo; cajero/hours solo lo suyo
-          // dentro de las 24h.
-          final canEdit = profile != null &&
-              (isAdmin ||
-                  (profile.can(AppModule.expenses, Access.operate) &&
-                      profile.uid == expense.createdBy &&
-                      expense.isEditable));
+      body: CenteredContent(
+        maxWidth: 760,
+        child: expenseAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('Error: ${friendlyError(e)}')),
+          data: (expense) {
+            if (expense == null) {
+              return const Center(child: Text('Gasto no encontrado.'));
+            }
+            final profile = ref.watch(currentProfileProvider).valueOrNull;
+            final isAdmin = profile?.isAdmin ?? false;
+            // Admin edita sin ventana de tiempo; cajero/hours solo lo suyo
+            // dentro de las 24h.
+            final canEdit = profile != null &&
+                (isAdmin ||
+                    (profile.can(AppModule.expenses, Access.operate) &&
+                        profile.uid == expense.createdBy &&
+                        expense.isEditable));
 
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                children: [
-                  Text(
-                    expense.description,
-                    style: theme.textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatCop(expense.amount),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w700,
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  children: [
+                    Text(
+                      expense.description,
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                  ),
-                  if (expense.hasPhoto) ...[
-                    const SizedBox(height: 16),
-                    _ReceiptPhoto(url: expense.photoUrl!),
-                  ],
-                  const SizedBox(height: 20),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _DetailRow(
-                            label: 'Fecha',
-                            value: formatDate(expense.date),
-                          ),
-                          if (expense.category != null)
+                    const SizedBox(height: 4),
+                    Text(
+                      formatCop(expense.amount),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: theme.colorScheme.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (expense.hasPhoto) ...[
+                      const SizedBox(height: 16),
+                      _ReceiptPhoto(url: expense.photoUrl!),
+                    ],
+                    const SizedBox(height: 20),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             _DetailRow(
-                              label: 'Categoría',
-                              value: expense.category!,
+                              label: 'Fecha',
+                              value: formatDate(expense.date),
                             ),
-                          _DetailRow(label: 'Quién pagó', value: expense.paidBy),
-                          if (expense.notes != null)
-                            _DetailRow(label: 'Notas', value: expense.notes!),
-                          _DetailRow(
-                            label: 'Registrado por',
-                            value: expense.createdByName,
-                          ),
-                          _DetailRow(
-                            label: 'Registrado el',
-                            value: formatDateTime(expense.createdAt),
-                          ),
-                          if (expense.updatedAt != null)
+                            if (expense.category != null)
+                              _DetailRow(
+                                label: 'Categoría',
+                                value: expense.category!,
+                              ),
                             _DetailRow(
-                              label: 'Última edición',
-                              value: formatDateTime(expense.updatedAt!),
+                                label: 'Quién pagó', value: expense.paidBy,),
+                            if (expense.notes != null)
+                              _DetailRow(label: 'Notas', value: expense.notes!),
+                            _DetailRow(
+                              label: 'Registrado por',
+                              value: expense.createdByName,
+                            ),
+                            _DetailRow(
+                              label: 'Registrado el',
+                              value: formatDateTime(expense.createdAt),
+                            ),
+                            if (expense.updatedAt != null)
+                              _DetailRow(
+                                label: 'Última edición',
+                                value: formatDateTime(expense.updatedAt!),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (canEdit || isAdmin) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          if (canEdit)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => context.push(
+                                  '/expenses/${expense.id}/edit',
+                                  extra: expense,
+                                ),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: const Text('Editar'),
+                              ),
+                            ),
+                          if (canEdit && isAdmin) const SizedBox(width: 12),
+                          if (isAdmin)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: theme.colorScheme.error,
+                                  side: BorderSide(
+                                    color: theme.colorScheme.error
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                ),
+                                onPressed: () => _delete(context, ref, expense),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('Borrar'),
+                              ),
                             ),
                         ],
                       ),
-                    ),
-                  ),
-                  if (canEdit || isAdmin) ...[
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        if (canEdit)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => context.push(
-                                '/expenses/${expense.id}/edit',
-                                extra: expense,
-                              ),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Editar'),
-                            ),
-                          ),
-                        if (canEdit && isAdmin) const SizedBox(width: 12),
-                        if (isAdmin)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: theme.colorScheme.error,
-                                side: BorderSide(
-                                  color: theme.colorScheme.error
-                                      .withValues(alpha: 0.5),
-                                ),
-                              ),
-                              onPressed: () => _delete(context, ref, expense),
-                              icon: const Icon(Icons.delete_outline),
-                              label: const Text('Borrar'),
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -189,7 +194,7 @@ class _DetailRow extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ),

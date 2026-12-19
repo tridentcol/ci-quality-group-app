@@ -312,7 +312,7 @@ class _StatusCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final accent = register.isOpen
         ? scheme.primary
-        : scheme.onSurface.withValues(alpha: 0.6);
+        : scheme.onSurface.withValues(alpha: 0.72);
     final icon = register.isOpen
         ? Icons.lock_open_outlined
         : Icons.point_of_sale_outlined;
@@ -442,7 +442,7 @@ class _LiveExpectedCard extends ConsumerWidget {
                       'antes de abrir la caja.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],
@@ -474,7 +474,7 @@ class _LiveExpectedCard extends ConsumerWidget {
         Text(
           help,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
       ],
@@ -549,11 +549,10 @@ class _ClosingTimeCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Solo un recordatorio: a las ${formatTimeOfDay(tod)} la '
-                      'app sugiere hacer el cierre. No cierra sola.',
+                      'Solo un recordatorio, no cierra sola.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],
@@ -1226,7 +1225,7 @@ class _ArqueoBlock extends StatelessWidget {
         Text(
           expectedLabel,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         const SizedBox(height: 10),

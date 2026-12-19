@@ -365,7 +365,7 @@ class _NotificationGroupTileState extends State<_NotificationGroupTile> {
           subtitle: Text(
             _summaryBody(group),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
             ),
           ),
           trailing: Icon(
@@ -470,7 +470,7 @@ class _NotificationTile extends StatelessWidget {
               Text(
                 _relativeTime(notif.createdAt),
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
               ),
               if (notif.createdByName.isNotEmpty) ...[
@@ -488,7 +488,7 @@ class _NotificationTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.55),
+                          .withValues(alpha: 0.72),
                     ),
                   ),
                 ),

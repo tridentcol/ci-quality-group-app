@@ -26,10 +26,12 @@ class RangeFilterBar extends StatelessWidget {
       initialDateRange: DateTimeRange(start: start, end: end),
     );
     if (picked != null) {
-      onChanged(DateTimeRange(
-        start: startOfDay(picked.start),
-        end: endOfDay(picked.end),
-      ),);
+      onChanged(
+        DateTimeRange(
+          start: startOfDay(picked.start),
+          end: endOfDay(picked.end),
+        ),
+      );
     }
   }
 
@@ -75,9 +77,11 @@ class RangeFilterBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.filter_alt_outlined,
-                  size: 18,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),),
+              Icon(
+                Icons.filter_alt_outlined,
+                size: 18,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -90,8 +94,7 @@ class RangeFilterBar extends StatelessWidget {
               TextButton.icon(
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 36),
-                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 48),
                 ),
                 onPressed: () => _pickCustom(context),
                 icon: const Icon(Icons.calendar_month_outlined, size: 18),
@@ -100,35 +103,30 @@ class RangeFilterBar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _Chip(
-                  label: 'Hoy',
-                  selected: activePreset == _RangePreset.today,
-                  onTap: () => _applyPreset(_RangePreset.today),
-                ),
-                const SizedBox(width: 6),
-                _Chip(
-                  label: 'Esta semana',
-                  selected: activePreset == _RangePreset.week,
-                  onTap: () => _applyPreset(_RangePreset.week),
-                ),
-                const SizedBox(width: 6),
-                _Chip(
-                  label: 'Este mes',
-                  selected: activePreset == _RangePreset.month,
-                  onTap: () => _applyPreset(_RangePreset.month),
-                ),
-                const SizedBox(width: 6),
-                _Chip(
-                  label: 'Últimos 30 días',
-                  selected: activePreset == _RangePreset.last30,
-                  onTap: () => _applyPreset(_RangePreset.last30),
-                ),
-              ],
-            ),
+          Wrap(
+            spacing: 6,
+            children: [
+              _Chip(
+                label: 'Hoy',
+                selected: activePreset == _RangePreset.today,
+                onTap: () => _applyPreset(_RangePreset.today),
+              ),
+              _Chip(
+                label: 'Esta semana',
+                selected: activePreset == _RangePreset.week,
+                onTap: () => _applyPreset(_RangePreset.week),
+              ),
+              _Chip(
+                label: 'Este mes',
+                selected: activePreset == _RangePreset.month,
+                onTap: () => _applyPreset(_RangePreset.month),
+              ),
+              _Chip(
+                label: 'Últimos 30 días',
+                selected: activePreset == _RangePreset.last30,
+                onTap: () => _applyPreset(_RangePreset.last30),
+              ),
+            ],
           ),
         ],
       ),
@@ -181,19 +179,36 @@ class _Chip extends StatelessWidget {
         : theme.colorScheme.primary.withValues(alpha: 0.12);
     final fg =
         selected ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
-    return InkWell(
+    // La pastilla se ve de ~34 px pero la zona táctil es de 48.
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style:
-              TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

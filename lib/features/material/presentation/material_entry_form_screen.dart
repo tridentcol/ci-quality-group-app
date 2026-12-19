@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,7 +78,8 @@ class _MaterialEntryFormScreenState
     _date = e?.date ?? AppClock.now();
     _material = e?.material;
     _materialVariant = e?.materialVariant;
-    _quantityCtrl = TextEditingController(text: e == null ? '' : '${e.quantity}');
+    _quantityCtrl =
+        TextEditingController(text: e == null ? '' : '${e.quantity}');
     _unit = e?.unit;
     _providerName = e?.providerName;
     _clientName = e?.clientName;
@@ -215,8 +217,7 @@ class _MaterialEntryFormScreenState
           vehicleRef: _vehicleRefCtrl.text.trim().isEmpty
               ? null
               : _vehicleRefCtrl.text.trim(),
-          notes:
-              _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+          notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         );
         await _saveCostIfAdmin(widget.editingEntry!.id);
         if (mounted) context.pop();
@@ -261,8 +262,7 @@ class _MaterialEntryFormScreenState
             : _vehicleRefCtrl.text.trim(),
         materialPhotoUrl: materialUrl,
         originPhotoUrl: originUrl,
-        notes:
-            _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         createdBy: profile.uid,
         createdByName: profile.fullName,
       );
@@ -286,195 +286,225 @@ class _MaterialEntryFormScreenState
               : 'Registrar ${_isIngreso ? 'ingreso' : 'salida'}',
         ),
       ),
-      body: AbsorbPointer(
-        absorbing: _submitting,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Fecha',
-                    suffixIcon: Icon(Icons.calendar_today_outlined),
-                  ),
-                  child: Text(formatDate(_date)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_isIngreso)
-                MasterListField(
-                  listId: 'material_providers',
-                  label: 'Proveedor',
-                  required: true,
-                  initialValue: _providerName,
-                  onChanged: (v) => setState(() => _providerName = v),
-                )
-              else
-                MasterListField(
-                  listId: 'providers',
-                  label: 'Cliente',
-                  required: true,
-                  initialValue: _clientName,
-                  onChanged: (v) => setState(() => _clientName = v),
-                ),
-              const SizedBox(height: 16),
-              MasterListField(
-                listId: 'materials',
-                label: 'Material',
-                required: true,
-                initialValue: _material,
-                onChanged: (v) => setState(() {
-                  _material = v;
-                  _materialVariant = null;
-                }),
-              ),
-              const SizedBox(height: 16),
-              MasterListField(
-                listId: 'lamina_brands',
-                label: 'Tipo (opcional)',
-                parent: _material,
-                initialValue: _materialVariant,
-                onChanged: (v) => setState(() => _materialVariant = v),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _quantityCtrl,
-                      decoration: const InputDecoration(labelText: 'Cantidad'),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) {
-                        final n = _parseQuantity(v ?? '');
-                        if (n == null || n <= 0) return 'Valor inválido.';
-                        return null;
-                      },
+      bottomNavigationBar: Material(
+        elevation: 8,
+        color: Theme.of(context).colorScheme.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: FilledButton(
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    )
+                  : Text(
+                      _isEditing
+                          ? 'Guardar cambios'
+                          : 'Registrar ${_isIngreso ? 'ingreso' : 'salida'}',
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: MasterListField(
-                      listId: 'units',
-                      label: 'Unidad',
-                      required: true,
-                      initialValue: _unit,
-                      onChanged: (v) => setState(() => _unit = v),
+            ),
+          ),
+        ),
+      ),
+      body: CenteredContent(
+        maxWidth: 760,
+        child: AbsorbPointer(
+          absorbing: _submitting,
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                Text(
+                  '* Obligatorio',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: _pickDate,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Fecha',
+                      suffixIcon: Icon(Icons.calendar_today_outlined),
                     ),
+                    child: Text(formatDate(_date)),
                   ),
-                ],
-              ),
-              if (_showCostField) ...[
+                ),
                 const SizedBox(height: 16),
-                _buildCostField(),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _originDescriptionCtrl,
-                decoration: InputDecoration(
-                  labelText: _isIngreso ? 'Origen (opcional)' : 'Destino (opcional)',
-                  hintText: _isIngreso
-                      ? 'Ej. Barranquilla — Recicladora XYZ'
-                      : 'Ej. Cartagena — Recicladora XYZ',
+                if (_isIngreso)
+                  MasterListField(
+                    listId: 'material_providers',
+                    label: 'Proveedor *',
+                    required: true,
+                    initialValue: _providerName,
+                    onChanged: (v) => setState(() => _providerName = v),
+                  )
+                else
+                  MasterListField(
+                    listId: 'providers',
+                    label: 'Cliente *',
+                    required: true,
+                    initialValue: _clientName,
+                    onChanged: (v) => setState(() => _clientName = v),
+                  ),
+                const SizedBox(height: 16),
+                MasterListField(
+                  listId: 'materials',
+                  label: 'Material *',
+                  required: true,
+                  initialValue: _material,
+                  onChanged: (v) => setState(() {
+                    _material = v;
+                    _materialVariant = null;
+                  }),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _vehicleRefCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Vehículo / vagón (opcional)',
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _notesCtrl,
-                decoration: const InputDecoration(labelText: 'Notas (opcional)'),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 24),
-              if (_isEditing) ...[
-                Text(
-                  'Fotos',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Las fotos no se pueden reemplazar desde acá. Si hay que '
-                  'corregirlas, borra este ingreso y regístralo de nuevo.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.6),
-                      ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                const SizedBox(height: 16),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _ExistingPhotoThumb(url: widget.editingEntry!.materialPhotoUrl),
-                    if (widget.editingEntry!.originPhotoUrl != null) ...[
-                      const SizedBox(width: 8),
-                      _ExistingPhotoThumb(
-                        url: widget.editingEntry!.originPhotoUrl!,
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _quantityCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'Cantidad *'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,),
+                        validator: (v) {
+                          final n = _parseQuantity(v ?? '');
+                          if (n == null || n <= 0) return 'Valor inválido.';
+                          return null;
+                        },
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 3,
+                      child: MasterListField(
+                        listId: 'units',
+                        label: 'Unidad *',
+                        required: true,
+                        initialValue: _unit,
+                        onChanged: (v) => setState(() => _unit = v),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (_isEditing) ...[
+                  Text(
+                    'Fotos',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Las fotos no se pueden reemplazar desde acá. Si hay que '
+                    'corregirlas, borra este ingreso y regístralo de nuevo.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.72),
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _ExistingPhotoThumb(
+                          url: widget.editingEntry!.materialPhotoUrl,),
+                      if (widget.editingEntry!.originPhotoUrl != null) ...[
+                        const SizedBox(width: 8),
+                        _ExistingPhotoThumb(
+                          url: widget.editingEntry!.originPhotoUrl!,
+                        ),
+                      ],
+                    ],
+                  ),
+                ] else
+                  PhotoPickerField(
+                    label: 'Foto del material',
+                    required: true,
+                    onChanged: (bytes) =>
+                        setState(() => _materialPhoto = bytes),
+                  ),
+                const SizedBox(height: 16),
+                _OptionalGroup(
+                  children: [
+                MasterListField(
+                  listId: 'lamina_brands',
+                  label: 'Tipo (opcional)',
+                  parent: _material,
+                  initialValue: _materialVariant,
+                  onChanged: (v) => setState(() => _materialVariant = v),
+                ),
+                const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                if (_showCostField) ...[
+                  const SizedBox(height: 16),
+                  _buildCostField(),
+                ],
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _originDescriptionCtrl,
+                  decoration: InputDecoration(
+                    labelText:
+                        _isIngreso ? 'Origen (opcional)' : 'Destino (opcional)',
+                    hintText: _isIngreso
+                        ? 'Ej. Barranquilla — Recicladora XYZ'
+                        : 'Ej. Cartagena — Recicladora XYZ',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _vehicleRefCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Vehículo / vagón (opcional)',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _notesCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Notas (opcional)'),
+                  maxLines: 3,
+                ),
+                    if (!_isEditing) ...[
+                    const SizedBox(height: 16),
+                  PhotoPickerField(
+                    label: _isIngreso
+                        ? 'Foto de procedencia (opcional)'
+                        : 'Foto de destino (opcional)',
+                    onChanged: (bytes) => setState(() => _originPhoto = bytes),
+                  ),
                     ],
                   ],
                 ),
-              ] else ...[
-                PhotoPickerField(
-                  label: 'Foto del material',
-                  required: true,
-                  onChanged: (bytes) => setState(() => _materialPhoto = bytes),
-                ),
-                const SizedBox(height: 16),
-                PhotoPickerField(
-                  label: _isIngreso
-                      ? 'Foto de procedencia (opcional)'
-                      : 'Foto de destino (opcional)',
-                  onChanged: (bytes) => setState(() => _originPhoto = bytes),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .error
-                        .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .error
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _error!,
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
                   ),
-                  child: Text(
-                    _error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ),
+                ],
               ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      )
-                    : Text(
-                        _isEditing
-                            ? 'Guardar cambios'
-                            : 'Registrar ${_isIngreso ? 'ingreso' : 'salida'}',
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -500,6 +530,36 @@ class _ExistingPhotoThumb extends StatelessWidget {
           height: 96,
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: const Icon(Icons.broken_image_outlined),
+        ),
+      ),
+    );
+  }
+}
+
+/// Campos opcionales plegados: lo obligatorio queda a la vista y no hay que
+/// recorrer una lista larga para llegar a la foto y al botón de guardar.
+class _OptionalGroup extends StatelessWidget {
+  const _OptionalGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          title: Text(
+            'Más datos (opcional)',
+            style: theme.textTheme.titleSmall,
+          ),
+          subtitle: const Text('Tipo, costo, origen, vehículo, notas y fotos'),
+          children: children,
         ),
       ),
     );
