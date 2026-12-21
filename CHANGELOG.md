@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Sin publicar]
+## [1.12.0+28] — 2026-12-21
 
 ### Pagos, cierre más claro y acumulado aparte
 - **Pagos:** nueva pestaña dentro de Gastos (Gastos | Pagos) con los mismos campos que un gasto de bodega, para llevar esas salidas de plata por separado.
