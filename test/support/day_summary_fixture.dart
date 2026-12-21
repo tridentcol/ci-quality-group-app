@@ -93,9 +93,16 @@ SalePayment fixturePayment(
       registeredAt: _day,
     );
 
-Expense fixtureExpense(String id, String desc, num amount, String paidBy) =>
+Expense fixtureExpense(
+  String id,
+  String desc,
+  num amount,
+  String paidBy, {
+  ExpenseKind kind = ExpenseKind.expense,
+}) =>
     Expense(
       id: id,
+      kind: kind,
       date: _day,
       description: desc,
       amount: amount,

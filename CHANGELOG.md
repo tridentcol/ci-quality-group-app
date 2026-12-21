@@ -7,6 +7,13 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Sin publicar]
+
+### Pagos, cierre más claro y acumulado aparte
+- **Pagos:** nueva pestaña dentro de Gastos (Gastos | Pagos) con los mismos campos que un gasto de bodega, para llevar esas salidas de plata por separado.
+- **Cierre de caja:** el informe y el detalle separan Gastos y Pagos, y el resultado del día resta ambos. La tarjeta de la caja abierta muestra solo lo de hoy: lo cobrado de las ventas del día y los gastos y pagos de hoy.
+- **Acumulado y deudas:** el botón "Ver acumulado y deudas" abre una pantalla aparte (con botón de regreso) con el total por cobrar, la lista de deudas con buscador y de qué se compone lo que debe haber en la caja (base, cobrado hoy y abonos de deudas o días anteriores). Ya no sale ese número grande junto al cierre del día.
+
 ## [1.11.0+27] — 2026-12-19
 
 ### Mejoras de navegación y accesibilidad (auditoría de UX)

@@ -51,10 +51,12 @@ class ExpensesRepository {
     String? notes,
     required String createdBy,
     required String createdByName,
+    ExpenseKind kind = ExpenseKind.expense,
   }) async {
     final now = AppClock.now();
     final expense = Expense(
       id: expenseRef.id,
+      kind: kind,
       date: date,
       description: description,
       amount: amount,
@@ -194,8 +196,7 @@ final expensesByRangeProvider = StreamProvider.family
       .watchByDateRange(range.start, range.end);
 });
 
-final recentExpensesProvider =
-    StreamProvider.autoDispose<List<Expense>>((ref) {
+final recentExpensesProvider = StreamProvider.autoDispose<List<Expense>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(expensesRepositoryProvider).watchRecent();
 });

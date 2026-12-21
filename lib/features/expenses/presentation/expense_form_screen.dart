@@ -17,9 +17,16 @@ import '../domain/expense.dart';
 /// modo edición: muestra la foto existente con "Quitar foto" (se aplica
 /// al guardar) y, si no hay foto, deja agregar una nueva.
 class ExpenseFormScreen extends ConsumerStatefulWidget {
-  const ExpenseFormScreen({super.key, this.editingExpense});
+  const ExpenseFormScreen({
+    super.key,
+    this.editingExpense,
+    this.kind = ExpenseKind.expense,
+  });
 
   final Expense? editingExpense;
+
+  /// Solo se usa al crear; al editar manda el tipo del documento.
+  final ExpenseKind kind;
 
   @override
   ConsumerState<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -42,6 +49,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   String? _error;
 
   bool get _isEditing => widget.editingExpense != null;
+  ExpenseKind get _kind => widget.editingExpense?.kind ?? widget.kind;
+  String get _noun => _kind.singular.toLowerCase();
 
   @override
   void initState() {
@@ -69,7 +78,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       initialDate: _date,
       firstDate: DateTime(2020),
       lastDate: AppClock.now().add(const Duration(days: 1)),
-      helpText: 'Selecciona la fecha del gasto',
+      helpText: 'Selecciona la fecha del $_noun',
       confirmText: 'Aceptar',
       cancelText: 'Cancelar',
     );
@@ -140,6 +149,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         notes: notes,
         createdBy: profile.uid,
         createdByName: profile.fullName,
+        kind: _kind,
       );
       if (mounted) context.pop();
     } catch (e) {
@@ -213,7 +223,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Editar gasto' : 'Nuevo gasto'),
+        title: Text(_isEditing ? 'Editar $_noun' : 'Nuevo $_noun'),
       ),
       bottomNavigationBar: Material(
         elevation: 8,
@@ -230,7 +240,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2.4),
                     )
-                  : Text(_isEditing ? 'Guardar cambios' : 'Registrar gasto'),
+                  : Text(_isEditing ? 'Guardar cambios' : 'Registrar $_noun'),
             ),
           ),
         ),

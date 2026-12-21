@@ -92,6 +92,8 @@ class DaySummaryPdf {
       pw.NewPage(),
       ..._expensesSection(s),
       gap(),
+      ..._payoutsSection(s),
+      gap(),
       ..._purchasesSection(s),
       gap(),
       _materialSection(s),
@@ -184,7 +186,7 @@ class DaySummaryPdf {
         _kpi(
           'Resultado del día',
           result == null ? null : formatCop(result),
-          'Vendido − gastos − compras',
+          'Vendido − gastos − pagos − compras',
           subtitleColor: (result ?? 0) < 0 ? _bad : _muted,
         ),
         pw.SizedBox(width: 8),
@@ -214,7 +216,8 @@ class DaySummaryPdf {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: _muted)),
+            pw.Text(label,
+                style: const pw.TextStyle(fontSize: 8, color: _muted),),
             pw.SizedBox(height: 3),
             pw.Text(
               value ?? 'No disponible',
@@ -299,7 +302,12 @@ class DaySummaryPdf {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       _table(
-                        headers: const ['Recibió', 'Efectivo', 'Transf.', 'Total'],
+                        headers: const [
+                          'Recibió',
+                          'Efectivo',
+                          'Transf.',
+                          'Total',
+                        ],
                         rows: [
                           for (final r in receivers)
                             [
@@ -404,21 +412,49 @@ class DaySummaryPdf {
     );
   }
 
-  static List<pw.Widget> _expensesSection(DaySummary s) {
+  static List<pw.Widget> _expensesSection(DaySummary s) => _outflowSection(
+        s,
+        title: 'Gastos del día',
+        empty: 'Sin gastos registrados.',
+        count: s.expensesCount,
+        lines: s.topExpenses,
+        payers: s.expensesByPayer,
+        total: s.expensesTotal,
+      );
+
+  static List<pw.Widget> _payoutsSection(DaySummary s) => _outflowSection(
+        s,
+        title: 'Pagos del día',
+        empty: 'Sin pagos registrados.',
+        count: s.payoutsCount,
+        lines: s.topPayouts,
+        payers: s.payoutsByPayer,
+        total: s.payoutsTotal,
+      );
+
+  static List<pw.Widget> _outflowSection(
+    DaySummary s, {
+    required String title,
+    required String empty,
+    required int count,
+    required List<ExpenseLine> lines,
+    required List<({String name, num amount})> payers,
+    required num total,
+  }) {
     if (s.unavailable.contains('expenses')) {
-      return _flow('Gastos del día', [_empty('No disponible.')], 0);
+      return _flow(title, [_empty('No disponible.')], 0);
     }
-    if (s.expensesCount == 0) {
-      return _flow('Gastos del día', [_empty('Sin gastos registrados.')], 0);
+    if (count == 0) {
+      return _flow(title, [_empty(empty)], 0);
     }
-    final top = s.topExpenses.take(_maxExpenses).toList();
-    final hidden = s.topExpenses.length - top.length;
-    final payers = s.expensesByPayer
+    final top = lines.take(_maxExpenses).toList();
+    final hidden = lines.length - top.length;
+    final who = payers
         .take(4)
         .map((p) => '${p.name} ${formatCop(p.amount)}')
         .join('   ·   ');
     return _flow(
-      'Gastos del día',
+      title,
       [
         _table(
           headers: const ['Descripción', 'Pagó', 'Monto'],
@@ -427,14 +463,14 @@ class DaySummaryPdf {
               [_clip(e.description, 48), e.paidBy, formatCop(e.amount)],
           ],
           widths: const [6, 3, 2],
-          total: ['Total', '', formatCop(s.expensesTotal)],
+          total: ['Total', '', formatCop(total)],
         ),
         if (hidden > 0) _more(hidden),
-        if (payers.isNotEmpty)
+        if (who.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 3),
             child: pw.Text(
-              'Quién pagó: $payers',
+              'Quién pagó: $who',
               style: const pw.TextStyle(fontSize: 8, color: _muted),
             ),
           ),
@@ -546,6 +582,7 @@ class DaySummaryPdf {
             rows: [
               ['Vendido hoy (ventas con pago)', v('sales', s.salesTotal)],
               ['− Gastos de bodega', v('expenses', s.expensesTotal)],
+              ['− Pagos', v('expenses', s.payoutsTotal)],
               [
                 '− Compras de material',
                 v('costs', s.purchasesTotal),
@@ -593,51 +630,51 @@ class DaySummaryPdf {
     return _flow(
       'Ventas de hoy con pago (total o parcial)',
       [
-          if (s.salesToday.isEmpty)
-            _empty('Ninguna venta de hoy tuvo pago.')
-          else
-            _table(
-              headers: const [
-                'Venta',
-                'Hora',
-                'Cliente',
-                'Registró',
-                'Total',
-                'Cobrado hoy',
-                'Saldo',
-              ],
-              rows: [
-                for (final l in s.salesToday)
-                  [
-                    l.consecutive,
-                    formatTime(l.createdAt),
-                    _clip(l.client, 22),
-                    _clip(l.createdByName, 14),
-                    formatCop(l.total),
-                    formatCop(l.paidInWindow),
-                    formatCop(l.outstanding),
-                  ],
-              ],
-              widths: const [2, 3, 4, 3, 3, 3, 3],
-              leftCols: const {0, 1, 2, 3},
-              total: [
-                'Total',
-                '',
-                '',
-                '',
-                formatCop(s.salesTotal),
-                formatCop(s.paidFromTodaySales),
-                '',
-              ],
+        if (s.salesToday.isEmpty)
+          _empty('Ninguna venta de hoy tuvo pago.')
+        else
+          _table(
+            headers: const [
+              'Venta',
+              'Hora',
+              'Cliente',
+              'Registró',
+              'Total',
+              'Cobrado hoy',
+              'Saldo',
+            ],
+            rows: [
+              for (final l in s.salesToday)
+                [
+                  l.consecutive,
+                  formatTime(l.createdAt),
+                  _clip(l.client, 22),
+                  _clip(l.createdByName, 14),
+                  formatCop(l.total),
+                  formatCop(l.paidInWindow),
+                  formatCop(l.outstanding),
+                ],
+            ],
+            widths: const [2, 3, 4, 3, 3, 3, 3],
+            leftCols: const {0, 1, 2, 3},
+            total: [
+              'Total',
+              '',
+              '',
+              '',
+              formatCop(s.salesTotal),
+              formatCop(s.paidFromTodaySales),
+              '',
+            ],
+          ),
+        for (final n in notes)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 3),
+            child: pw.Text(
+              n,
+              style: const pw.TextStyle(fontSize: 8, color: _muted),
             ),
-          for (final n in notes)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 3),
-              child: pw.Text(
-                n,
-                style: const pw.TextStyle(fontSize: 8, color: _muted),
-              ),
-            ),
+          ),
       ],
       s.salesToday.length,
     );

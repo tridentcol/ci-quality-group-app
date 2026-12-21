@@ -38,6 +38,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
   late DateTime _end;
   bool _exporting = false;
   ExpenseFilters _filters = const ExpenseFilters();
+  ExpenseKind _kind = ExpenseKind.expense;
 
   @override
   void initState() {
@@ -50,7 +51,9 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
   Future<void> _export(List<Expense> expenses) async {
     if (expenses.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hay gastos en el rango.')),
+        SnackBar(
+          content: Text('No hay ${_kind.plural.toLowerCase()} en el rango.'),
+        ),
       );
       return;
     }
@@ -80,7 +83,11 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
     );
     final range = ExpensesDateRange(start: _start, end: _end);
     final expensesAsync = ref.watch(expensesByRangeProvider(range));
-    final all = expensesAsync.valueOrNull ?? const <Expense>[];
+    final all = (expensesAsync.valueOrNull ?? const <Expense>[])
+        .where((e) => e.kind == _kind)
+        .toList();
+    final noun = _kind.singular.toLowerCase();
+    final nouns = _kind.plural.toLowerCase();
     final expenses = all.where(_filters.matches).toList();
     final total = expenses.fold<num>(0, (sum, e) => sum + e.amount);
     final withoutPhoto = all.where((e) => !e.hasPhoto).length;
@@ -88,7 +95,8 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
     return Scaffold(
       drawer: isAdmin ? adminDrawerOrNull(context, '/admin/expenses') : null,
       appBar: AppBar(
-        title: const Text('Gastos de bodega'),
+        title:
+            Text(_kind == ExpenseKind.payment ? 'Pagos' : 'Gastos de bodega'),
         actions: [
           if (isAdmin)
             IconButton(
@@ -106,19 +114,41 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
       ),
       bottomNavigationBar: const ModuleBottomBar(current: AppModule.expenses),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/expenses/new'),
+        onPressed: () => context.push(
+          _kind == ExpenseKind.payment
+              ? '/expenses/new?kind=payment'
+              : '/expenses/new',
+        ),
         icon: const Icon(Icons.add),
-        label: const Text('Nuevo gasto'),
+        label: Text('Nuevo $noun'),
       ),
       body: CenteredContent(
         maxWidth: 960,
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ExpenseKind>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final k in ExpenseKind.values)
+                      ButtonSegment(value: k, label: Text(k.plural)),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (v) => setState(() {
+                    _kind = v.first;
+                    _filters = const ExpenseFilters();
+                  }),
+                ),
+              ),
+            ),
             HeroBanner(
               title: 'Total del rango',
               primaryValue: formatCop(total),
               secondary:
-                  '${expenses.length} ${expenses.length == 1 ? 'gasto' : 'gastos'}',
+                  '${expenses.length} ${expenses.length == 1 ? noun : nouns}',
               icon: Icons.receipt_long_outlined,
             ),
             RangeFilterBar(
@@ -130,7 +160,7 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
               }),
             ),
             SearchFilterHeader(
-              hint: 'Buscar en gastos…',
+              hint: 'Buscar en $nouns…',
               query: _filters.query,
               onQueryChanged: (q) =>
                   setState(() => _filters = _filters.copyWith(query: q)),
@@ -182,13 +212,14 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
               onClearAll: () =>
                   setState(() => _filters = const ExpenseFilters()),
               summary: '${expenses.length} '
-                  '${expenses.length == 1 ? 'gasto' : 'gastos'} · ${formatCop(total)}',
+                  '${expenses.length == 1 ? noun : nouns} · ${formatCop(total)}',
               quick: withoutPhoto == 0 && _filters.photo == PhotoFilter.all
                   ? null
                   : Semantics(
                       button: true,
                       selected: _filters.photo == PhotoFilter.withoutPhoto,
-                      label: 'Sin foto del soporte, $withoutPhoto gastos',
+                      label: 'Sin foto del soporte, $withoutPhoto '
+                          '${withoutPhoto == 1 ? noun : nouns}',
                       excludeSemantics: true,
                       onTap: () => setState(
                         () => _filters = _filters.copyWith(
@@ -223,20 +254,21 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
                         ref.invalidate(expensesByRangeProvider(range)),
                   ),
                   data: (data) {
-                    final list = data.where(_filters.matches).toList();
+                    final byKind = data.where((e) => e.kind == _kind).toList();
+                    final list = byKind.where(_filters.matches).toList();
                     if (list.isEmpty) {
                       return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
                           EmptyState(
-                            icon: data.isEmpty
+                            icon: byKind.isEmpty
                                 ? Icons.receipt_long_outlined
                                 : Icons.search_off_outlined,
-                            title: data.isEmpty
-                                ? 'Sin gastos en este rango'
-                                : 'Ningún gasto coincide',
-                            message: data.isEmpty
-                                ? 'Toca "Nuevo gasto" para registrar el primero.'
+                            title: byKind.isEmpty
+                                ? 'Sin $nouns en este rango'
+                                : 'Ningún $noun coincide',
+                            message: byKind.isEmpty
+                                ? 'Toca "Nuevo $noun" para registrar el primero.'
                                 : 'Prueba con otra palabra o quita algún filtro.',
                           ),
                         ],

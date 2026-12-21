@@ -65,7 +65,8 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
     final day = DateTime.tryParse(shift.businessDate);
     return Scaffold(
       appBar: AppBar(
-        title: Text('Cierre del ${day == null ? shift.businessDate : formatDate(day)}'),
+        title: Text(
+            'Cierre del ${day == null ? shift.businessDate : formatDate(day)}',),
         actions: [
           IconButton(
             tooltip: 'Descargar informe en PDF',
@@ -131,6 +132,8 @@ class _Body extends StatelessWidget {
         _CashBlock(summary: s),
         const SizedBox(height: 10),
         _ExpensesBlock(summary: s),
+        const SizedBox(height: 10),
+        _ExpensesBlock(summary: s, payouts: true),
         const SizedBox(height: 10),
         _MaterialBlock(summary: s),
         const SizedBox(height: 10),
@@ -244,7 +247,7 @@ class _Header extends StatelessWidget {
       label: 'Caja abierta por ${shift.openedByName} a las '
           '${formatTime(shift.openedAt)}'
           '${closedAt == null ? '' : ', cerrada por ${shift.closedByName ?? 'sin dato'} a las ${formatTime(closedAt)}'}'
-          '. ${balances ? 'La caja cuadra' : 'La caja tiene diferencias'}.',
+          ' · ${balances ? 'La caja cuadra' : 'La caja tiene diferencias'}.',
       child: ExcludeSemantics(
         child: Card(
           child: Padding(
@@ -270,7 +273,9 @@ class _Header extends StatelessWidget {
                           style: theme.textTheme.bodyMedium,
                         ),
                       Text(
-                        balances ? 'La caja cuadra' : 'La caja tiene diferencias',
+                        balances
+                            ? 'La caja cuadra'
+                            : 'La caja tiene diferencias',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: color,
                           fontWeight: FontWeight.w600,
@@ -306,7 +311,8 @@ class _ResultCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: '$label. Vendido ${v('sales', s.salesTotal)}, gastos '
-          '${v('expenses', s.expensesTotal)}, compras de material '
+          '${v('expenses', s.expensesTotal)}, pagos '
+          '${v('expenses', s.payoutsTotal)}, compras de material '
           '${v('costs', s.purchasesTotal)}.',
       child: ExcludeSemantics(
         child: Card(
@@ -328,6 +334,7 @@ class _ResultCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 _Line('Vendido hoy (con pago)', v('sales', s.salesTotal)),
                 _Line('− Gastos de bodega', v('expenses', s.expensesTotal)),
+                _Line('− Pagos', v('expenses', s.payoutsTotal)),
                 _Line('− Compras de material', v('costs', s.purchasesTotal)),
                 if (s.purchasesWithoutCost > 0)
                   Padding(
@@ -468,8 +475,8 @@ class _Row extends StatelessWidget {
                     Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.7),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -554,7 +561,8 @@ class _SalesBlock extends StatelessWidget {
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                child: _Line('Total vendido', formatCop(s.salesTotal), strong: true),
+                child: _Line('Total vendido', formatCop(s.salesTotal),
+                    strong: true,),
               ),
             ],
     );
@@ -640,7 +648,8 @@ class _CashBlock extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           child: Column(
             children: [
-              _Line('Recibido en total', formatCop(s.totalReceived), strong: true),
+              _Line('Recibido en total', formatCop(s.totalReceived),
+                  strong: true,),
               _Line('  Efectivo', formatCop(s.cashReceived)),
               _Line('  Transferencias', formatCop(s.transferReceived)),
               _Line(
@@ -658,7 +667,8 @@ class _CashBlock extends StatelessWidget {
         for (final r in s.byReceiver)
           _Row(
             title: 'Recibió ${r.name}',
-            subtitle: 'Efectivo ${formatCop(r.cash)} · Transf. ${formatCop(r.transfer)}',
+            subtitle:
+                'Efectivo ${formatCop(r.cash)} · Transf. ${formatCop(r.transfer)}',
             trailing: formatCop(r.total),
             spoken: 'Recibió ${r.name}: ${formatCop(r.total)}, efectivo '
                 '${formatCop(r.cash)}, transferencias ${formatCop(r.transfer)}.',
@@ -707,43 +717,48 @@ class _CashBlock extends StatelessWidget {
 }
 
 class _ExpensesBlock extends StatelessWidget {
-  const _ExpensesBlock({required this.summary});
+  const _ExpensesBlock({required this.summary, this.payouts = false});
   final DaySummary summary;
+  final bool payouts;
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
+    final title = payouts ? 'Pagos' : 'Gastos de bodega';
+    final one = payouts ? 'pago' : 'gasto';
+    final many = payouts ? 'pagos' : 'gastos';
+    final lines = payouts ? s.topPayouts : s.topExpenses;
+    final count = payouts ? s.payoutsCount : s.expensesCount;
+    final total = payouts ? s.payoutsTotal : s.expensesTotal;
     if (s.unavailable.contains('expenses')) {
       return _Block(
-        title: 'Gastos de bodega',
+        title: title,
         summary: 'No disponible',
         children: [_empty(context, 'No disponible.')],
       );
     }
     return _Block(
-      title: 'Gastos de bodega',
-      summary: s.topExpenses.isEmpty
-          ? 'Sin gastos'
-          : '${s.expensesCount} '
-              '${s.expensesCount == 1 ? 'gasto' : 'gastos'} · '
-              '${formatCop(s.expensesTotal)}',
-      children: s.topExpenses.isEmpty
-          ? [_empty(context, 'No hubo gastos.')]
+      title: title,
+      summary: lines.isEmpty
+          ? 'Sin $many'
+          : '$count ${count == 1 ? one : many} · ${formatCop(total)}',
+      children: lines.isEmpty
+          ? [_empty(context, 'No hubo $many.')]
           : [
               ..._divided([
-                for (final e in s.topExpenses)
+                for (final e in lines)
                   _Row(
                     title: e.description,
                     subtitle: 'Pagó ${e.paidBy}',
                     trailing: formatCop(e.amount),
-                    spoken: 'Gasto ${e.description}, pagó ${e.paidBy}, '
+                    spoken: '$one ${e.description}, pagó ${e.paidBy}, '
                         '${formatCop(e.amount)}.',
                   ),
               ]),
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                child: _Line('Total gastos', formatCop(s.expensesTotal), strong: true),
+                child: _Line('Total $many', formatCop(total), strong: true),
               ),
             ],
     );
@@ -844,10 +859,12 @@ class _ActivityBlock extends StatelessWidget {
         for (final e in events)
           Semantics(
             container: true,
-            label: '${formatTime(e.at)}, ${e.title}, ${e.detail}, por ${e.actor}.',
+            label:
+                '${formatTime(e.at)}, ${e.title}, ${e.detail}, por ${e.actor}.',
             child: ExcludeSemantics(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -859,7 +876,8 @@ class _ActivityBlock extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Icon(_icon(e.kind), size: 18, color: theme.colorScheme.primary),
+                    Icon(_icon(e.kind),
+                        size: 18, color: theme.colorScheme.primary,),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(

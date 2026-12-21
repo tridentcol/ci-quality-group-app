@@ -25,8 +25,9 @@ class ExpenseDetailScreen extends ConsumerWidget {
   ) async {
     final ok = await showConfirmDialog(
       context,
-      title: 'Borrar gasto',
-      message: 'Se borra este gasto de forma permanente, incluida su foto. '
+      title: 'Borrar ${expense.kind.singular.toLowerCase()}',
+      message:
+          'Se borra este ${expense.kind.singular.toLowerCase()} de forma permanente, incluida su foto. '
           'No se puede deshacer.',
       confirmLabel: 'Borrar',
       destructive: true,
@@ -51,7 +52,13 @@ class ExpenseDetailScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Gasto de bodega')),
+      appBar: AppBar(
+        title: Text(
+          expenseAsync.valueOrNull?.kind == ExpenseKind.payment
+              ? 'Pago'
+              : 'Gasto de bodega',
+        ),
+      ),
       body: CenteredContent(
         maxWidth: 760,
         child: expenseAsync.when(
@@ -59,7 +66,7 @@ class ExpenseDetailScreen extends ConsumerWidget {
           error: (e, _) => Center(child: Text('Error: ${friendlyError(e)}')),
           data: (expense) {
             if (expense == null) {
-              return const Center(child: Text('Gasto no encontrado.'));
+              return const Center(child: Text('No se encontró el registro.'));
             }
             final profile = ref.watch(currentProfileProvider).valueOrNull;
             final isAdmin = profile?.isAdmin ?? false;
@@ -111,7 +118,9 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                 value: expense.category!,
                               ),
                             _DetailRow(
-                                label: 'Quién pagó', value: expense.paidBy,),
+                              label: 'Quién pagó',
+                              value: expense.paidBy,
+                            ),
                             if (expense.notes != null)
                               _DetailRow(label: 'Notas', value: expense.notes!),
                             _DetailRow(

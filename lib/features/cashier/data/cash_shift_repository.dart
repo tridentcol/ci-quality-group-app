@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/firestore_paths.dart';
 import '../../../core/utils/clock.dart';
+import '../../../core/utils/dates.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/app_user.dart';
 import '../../sales/domain/payment.dart';
@@ -18,6 +19,8 @@ typedef ExpectedTotals = ({
   num transfer,
   num preOpen,
   int count,
+  num otherCash,
+  num otherTransfer,
 });
 
 /// Acceso al cierre de caja. Tres documentos:
@@ -86,10 +89,19 @@ class CashShiftRepository {
         .orderBy('businessDate', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) => snap.docs
-            .map(CashShift.fromSnapshot)
-            .where((s) => s.status == CashShiftStatus.closed)
-            .toList(),);
+        .map(
+          (snap) => snap.docs
+              .map(CashShift.fromSnapshot)
+              .where((s) => s.status == CashShiftStatus.closed)
+              .toList()
+            // Dos cierres el mismo día: el último arriba.
+            ..sort((a, b) {
+              final byDay = b.businessDate.compareTo(a.businessDate);
+              if (byDay != 0) return byDay;
+              return (b.closedAt ?? b.openedAt)
+                  .compareTo(a.closedAt ?? a.openedAt);
+            }),
+        );
   }
 
   /// Suma el efectivo y la transferencia de los payments recibidos en
@@ -104,6 +116,7 @@ class CashShiftRepository {
     required DateTime periodStart,
     required DateTime openedAt,
     required DateTime until,
+    DateTime? businessDay,
   }) async {
     final start = Timestamp.fromDate(AppClock.toInstant(periodStart));
     final end = Timestamp.fromDate(AppClock.toInstant(until));
@@ -113,18 +126,50 @@ class CashShiftRepository {
         .where('registeredAt', isLessThanOrEqualTo: end)
         .get();
 
+    // Ventas del día del turno: lo que se cobra de cualquier otra venta es
+    // un abono de deuda o de un día anterior y se informa aparte.
+    Set<String>? todayIds;
+    if (businessDay != null) {
+      try {
+        final sales = await _firestore
+            .collection(FirestorePaths.sales)
+            .where(
+              'date',
+              isGreaterThanOrEqualTo: Timestamp.fromDate(
+                AppClock.toInstant(startOfDay(businessDay)),
+              ),
+            )
+            .where(
+              'date',
+              isLessThanOrEqualTo: Timestamp.fromDate(
+                AppClock.toInstant(endOfDay(businessDay)),
+              ),
+            )
+            .get();
+        todayIds = {for (final d in sales.docs) d.id};
+      } catch (_) {
+        todayIds = null;
+      }
+    }
+
     num cash = 0;
     num transfer = 0;
     num preOpen = 0;
+    num otherCash = 0;
+    num otherTransfer = 0;
     for (final doc in snap.docs) {
       final p = SalePayment.fromSnapshot(doc);
       final method = p.paymentMethod.toLowerCase();
-      final pCash =
-          p.cashAmount ?? (method == 'efectivo' ? p.amount : 0);
+      final pCash = p.cashAmount ?? (method == 'efectivo' ? p.amount : 0);
       final pTransfer =
           p.transferAmount ?? (method == 'transferencia' ? p.amount : 0);
       cash += pCash;
       transfer += pTransfer;
+      final saleId = doc.reference.parent.parent?.id;
+      if (todayIds != null && (saleId == null || !todayIds.contains(saleId))) {
+        otherCash += pCash;
+        otherTransfer += pTransfer;
+      }
       if (p.registeredAt.isBefore(openedAt)) {
         preOpen += pCash + pTransfer;
       }
@@ -134,6 +179,8 @@ class CashShiftRepository {
       transfer: transfer,
       preOpen: preOpen,
       count: snap.docs.length,
+      otherCash: otherCash,
+      otherTransfer: otherTransfer,
     );
   }
 
@@ -148,6 +195,8 @@ class CashShiftRepository {
         expectedTransfer: 0,
         preOpenReceived: 0,
         paymentsCount: 0,
+        otherCash: 0,
+        otherTransfer: 0,
       );
     }
     final base = register.openingFloat ?? 0;
@@ -155,12 +204,16 @@ class CashShiftRepository {
       periodStart: periodStart,
       openedAt: openedAt,
       until: AppClock.now(),
+      businessDay: openedAt,
     );
     return CashShiftExpectation(
       expectedCash: base + totals.cash,
       expectedTransfer: totals.transfer,
       preOpenReceived: totals.preOpen,
       paymentsCount: totals.count,
+      otherCash: totals.otherCash,
+      otherTransfer: totals.otherTransfer,
+      openingFloat: base,
     );
   }
 
@@ -210,8 +263,7 @@ class CashShiftRepository {
           'openedByName': actor.fullName,
           'openedAt': Timestamp.fromDate(AppClock.toInstant(now)),
           'openingFloat': openingFloat,
-          'periodStart':
-              Timestamp.fromDate(AppClock.toInstant(periodStart)),
+          'periodStart': Timestamp.fromDate(AppClock.toInstant(periodStart)),
         },
         SetOptions(merge: true),
       );
@@ -238,7 +290,9 @@ class CashShiftRepository {
     final shiftId = register.openShiftId;
     final periodStart = register.periodStart;
     final openedAt = register.openedAt;
-    if (!register.isOpen || shiftId == null || periodStart == null ||
+    if (!register.isOpen ||
+        shiftId == null ||
+        periodStart == null ||
         openedAt == null) {
       throw StateError('No hay caja abierta para cerrar.');
     }
@@ -351,7 +405,16 @@ class CashShiftExpectation {
     required this.expectedTransfer,
     required this.preOpenReceived,
     required this.paymentsCount,
+    this.otherCash = 0,
+    this.otherTransfer = 0,
+    this.openingFloat = 0,
   });
+
+  /// Parte del esperado que viene de abonos a deudas o a ventas de otros
+  /// días (no de las ventas del día del turno).
+  final num otherCash;
+  final num otherTransfer;
+  final num openingFloat;
 
   /// Incluye la base.
   final num expectedCash;

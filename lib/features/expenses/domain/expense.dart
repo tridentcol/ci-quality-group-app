@@ -2,6 +2,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/utils/clock.dart';
 
+/// Un gasto es lo que se compra o se arregla en la bodega; un pago es otra
+/// salida de plata que se lleva aparte (mismos campos, otro rubro).
+enum ExpenseKind {
+  expense('expense', 'Gasto', 'Gastos'),
+  payment('payment', 'Pago', 'Pagos');
+
+  const ExpenseKind(this.value, this.singular, this.plural);
+  final String value;
+  final String singular;
+  final String plural;
+
+  static ExpenseKind fromValue(String? v) =>
+      v == 'payment' ? ExpenseKind.payment : ExpenseKind.expense;
+}
+
 /// Un gasto de bodega (arreglo de llantas, combustible, insumos, …) con
 /// su soporte fotográfico opcional. Independiente de `sales` y de
 /// `material_entries`; no tiene consecutivo.
@@ -21,9 +36,13 @@ class Expense {
     required this.createdAt,
     this.updatedAt,
     this.editableUntil,
+    this.kind = ExpenseKind.expense,
   });
 
   final String id;
+
+  /// Los documentos anteriores a los pagos no traen `kind`: son gastos.
+  final ExpenseKind kind;
   final DateTime date;
   final String description;
   final num amount;
@@ -58,6 +77,7 @@ class Expense {
   bool get hasPhoto => photoUrl != null && photoUrl!.isNotEmpty;
 
   Map<String, dynamic> toMap() => {
+        'kind': kind.value,
         'date': Timestamp.fromDate(AppClock.toInstant(date)),
         'description': description,
         'amount': amount,
@@ -81,6 +101,7 @@ class Expense {
     final data = snap.data()!;
     return Expense(
       id: snap.id,
+      kind: ExpenseKind.fromValue(data['kind'] as String?),
       date: AppClock.fromInstant((data['date'] as Timestamp).toDate()),
       description: (data['description'] as String?) ?? '',
       amount: (data['amount'] as num?) ?? 0,

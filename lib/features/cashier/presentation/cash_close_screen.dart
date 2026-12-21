@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
@@ -14,6 +15,8 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/hub_button.dart';
 import '../../../shared/widgets/search_filter_header.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../expenses/data/expenses_repository.dart';
+import '../../expenses/domain/expense.dart';
 import '../data/cash_shift_repository.dart';
 import '../data/cash_summary_service.dart';
 import '../domain/cash_register.dart';
@@ -104,7 +107,8 @@ class _CashClosePanelState extends ConsumerState<CashClosePanel> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('No se pudo abrir la caja: ${friendlyError(e)}'),),
+          content: Text('No se pudo abrir la caja: ${friendlyError(e)}'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -370,7 +374,7 @@ class _StatusCard extends StatelessWidget {
       return 'Abre la caja al iniciar el turno para registrar el dinero que '
           'entra y cuadrarlo al final.';
     }
-    return 'Último cierre: ${formatDateTime(r.lastClosedAt!)}.\n'
+    return 'Último cierre: ${formatDateTime(r.lastClosedAt!)}\n'
         'Quedó en caja: ${formatCop(r.lastRemainingCash ?? 0)} '
         '(se sugiere como base al abrir).';
   }
@@ -405,7 +409,7 @@ class _LiveExpectedCard extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Esperado en este turno',
+                      'Hoy, en este turno',
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -424,16 +428,26 @@ class _LiveExpectedCard extends ConsumerWidget {
                 else ...[
                   _amountRow(
                     theme,
-                    'Efectivo en caja',
-                    exp.expectedCash,
-                    'Base + lo cobrado en efectivo.',
+                    'Efectivo cobrado hoy',
+                    exp.expectedCash - exp.openingFloat - exp.otherCash,
+                    'De las ventas de hoy.',
                   ),
                   const SizedBox(height: 8),
                   _amountRow(
                     theme,
-                    'Transferencias',
-                    exp.expectedTransfer,
-                    'Lo recibido por transferencia.',
+                    'Transferencias de hoy',
+                    exp.expectedTransfer - exp.otherTransfer,
+                    'De las ventas de hoy.',
+                  ),
+                  _TodayOutflows(day: register.openedAt ?? AppClock.now()),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => context.push('/cashier/acumulado'),
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      label: const Text('Ver acumulado y deudas'),
+                    ),
                   ),
                   if (exp.preOpenReceived > 0) ...[
                     const SizedBox(height: 8),
@@ -477,6 +491,42 @@ class _LiveExpectedCard extends ConsumerWidget {
             color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Gastos y pagos del día de la caja, cada uno por separado.
+class _TodayOutflows extends ConsumerWidget {
+  const _TodayOutflows({required this.day});
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final range = ExpensesDateRange(start: startOfDay(day), end: endOfDay(day));
+    final list = ref.watch(expensesByRangeProvider(range)).valueOrNull;
+    if (list == null) return const SizedBox.shrink();
+    num total(ExpenseKind k) => list
+        .where((e) => e.kind == k)
+        .fold<num>(0, (a, e) => a + e.amount);
+    final theme = Theme.of(context);
+    Widget row(String label, num v) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+              Text(
+                formatCop(v),
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        );
+    return Column(
+      children: [
+        row('Gastos de hoy', total(ExpenseKind.expense)),
+        row('Pagos de hoy', total(ExpenseKind.payment)),
       ],
     );
   }
@@ -1014,6 +1064,19 @@ class _CloseSheetState extends State<_CloseSheet> {
   num get _confirmedTransfer => num.tryParse(_transferCtrl.text.trim()) ?? 0;
   num get _withdrawal => num.tryParse(_withdrawalCtrl.text.trim()) ?? 0;
 
+  String? _detail({
+    num base = 0,
+    required num other,
+    required num today,
+  }) {
+    final parts = [
+      if (base > 0) 'base ${formatCop(base)}',
+      if (other > 0) 'abonos de deudas y días anteriores ${formatCop(other)}',
+    ];
+    if (parts.isEmpty) return null;
+    return 'Incluye ${parts.join(' + ')} + hoy ${formatCop(today)}';
+  }
+
   num get _cashDiscrepancy => _countedCash - widget.expectation.expectedCash;
   num get _transferDiscrepancy =>
       _confirmedTransfer - widget.expectation.expectedTransfer;
@@ -1088,6 +1151,11 @@ class _CloseSheetState extends State<_CloseSheet> {
               _ArqueoBlock(
                 title: 'Efectivo',
                 expectedLabel: 'En el sistema: ${formatCop(exp.expectedCash)}',
+                expectedDetail: _detail(
+                  base: exp.openingFloat,
+                  other: exp.otherCash,
+                  today: exp.expectedCash - exp.openingFloat - exp.otherCash,
+                ),
                 controller: _cashCtrl,
                 fieldLabel: 'Efectivo contado',
                 onChanged: () => setState(() => _error = null),
@@ -1099,6 +1167,10 @@ class _CloseSheetState extends State<_CloseSheet> {
                 title: 'Transferencias',
                 expectedLabel:
                     'En el sistema: ${formatCop(exp.expectedTransfer)}',
+                expectedDetail: _detail(
+                  other: exp.otherTransfer,
+                  today: exp.expectedTransfer - exp.otherTransfer,
+                ),
                 controller: _transferCtrl,
                 fieldLabel: 'Transferencias confirmadas',
                 onChanged: () => setState(() => _error = null),
@@ -1192,6 +1264,7 @@ class _ArqueoBlock extends StatelessWidget {
   const _ArqueoBlock({
     required this.title,
     required this.expectedLabel,
+    this.expectedDetail,
     required this.controller,
     required this.fieldLabel,
     required this.onChanged,
@@ -1201,6 +1274,7 @@ class _ArqueoBlock extends StatelessWidget {
 
   final String title;
   final String expectedLabel;
+  final String? expectedDetail;
   final TextEditingController controller;
   final String fieldLabel;
   final VoidCallback onChanged;
@@ -1228,6 +1302,13 @@ class _ArqueoBlock extends StatelessWidget {
             color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
+        if (expectedDetail != null)
+          Text(
+            expectedDetail!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+            ),
+          ),
         const SizedBox(height: 10),
         Row(
           children: [

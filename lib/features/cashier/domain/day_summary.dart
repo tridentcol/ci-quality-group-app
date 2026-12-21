@@ -206,6 +206,10 @@ class DaySummary {
     required this.expensesCount,
     required this.expensesByPayer,
     required this.topExpenses,
+    required this.payoutsTotal,
+    required this.payoutsCount,
+    required this.payoutsByPayer,
+    required this.topPayouts,
     required this.materialIn,
     required this.materialOut,
     required this.purchases,
@@ -247,6 +251,12 @@ class DaySummary {
   final List<({String name, num amount})> expensesByPayer;
   final List<ExpenseLine> topExpenses;
 
+  // Pagos del día (otro rubro, igual que los gastos pero aparte).
+  final num payoutsTotal;
+  final int payoutsCount;
+  final List<({String name, num amount})> payoutsByPayer;
+  final List<ExpenseLine> topPayouts;
+
   // Material del día.
   final MaterialSummary materialIn;
   final MaterialSummary materialOut;
@@ -268,7 +278,7 @@ class DaySummary {
   num get otherPaymentsTotal =>
       otherPayments.fold<num>(0, (a, p) => a + p.amount);
 
-  /// Vendido − gastos − compras de material. `null` si falta alguna de las
+  /// Vendido − gastos − pagos − compras de material. `null` si falta alguna de las
   /// tres cifras (por ejemplo, quien cierra no puede ver los costos).
   num? get result {
     if (unavailable.contains('sales') ||
@@ -276,7 +286,7 @@ class DaySummary {
         unavailable.contains('costs')) {
       return null;
     }
-    return salesTotal - expensesTotal - purchasesTotal;
+    return salesTotal - expensesTotal - payoutsTotal - purchasesTotal;
   }
 
   static const unnamedReceiver = 'Sin asignar';
@@ -353,7 +363,8 @@ class DaySummary {
 
     final byReceiver = [
       for (final e in receivers.entries)
-        ReceivedLine(name: e.key, cash: e.value.cash, transfer: e.value.transfer),
+        ReceivedLine(
+            name: e.key, cash: e.value.cash, transfer: e.value.transfer,),
     ]..sort((a, b) => b.total.compareTo(a.total));
     final byDestination = [
       for (final e in destinations.entries)
@@ -379,29 +390,44 @@ class DaySummary {
         ),
     ];
 
-    // Gastos.
-    final expensesTotal = expenses.fold<num>(0, (a, e) => a + e.amount);
-    final payers = <String, num>{};
-    for (final e in expenses) {
-      final who = _clean(e.paidBy) ?? 'Sin dato';
-      payers[who] = (payers[who] ?? 0) + e.amount;
+    // Gastos y pagos: misma colección, se informan por separado.
+    ({
+      num total,
+      List<({String name, num amount})> byPayer,
+      List<ExpenseLine> top,
+    }) group(List<Expense> list) {
+      final byWho = <String, num>{};
+      for (final e in list) {
+        final who = _clean(e.paidBy) ?? 'Sin dato';
+        byWho[who] = (byWho[who] ?? 0) + e.amount;
+      }
+      return (
+        total: list.fold<num>(0, (a, e) => a + e.amount),
+        byPayer: [
+          for (final e in byWho.entries) (name: e.key, amount: e.value),
+        ]..sort((a, b) => b.amount.compareTo(a.amount)),
+        top: [
+          for (final e in list)
+            ExpenseLine(
+              description: e.description,
+              paidBy: _clean(e.paidBy) ?? 'Sin dato',
+              amount: e.amount,
+            ),
+        ]..sort((a, b) => b.amount.compareTo(a.amount)),
+      );
     }
-    final expensesByPayer = [
-      for (final e in payers.entries) (name: e.key, amount: e.value),
-    ]..sort((a, b) => b.amount.compareTo(a.amount));
-    final topExpenses = [
-      for (final e in expenses)
-        ExpenseLine(
-          description: e.description,
-          paidBy: _clean(e.paidBy) ?? 'Sin dato',
-          amount: e.amount,
-        ),
-    ]..sort((a, b) => b.amount.compareTo(a.amount));
+
+    final gastos =
+        expenses.where((e) => e.kind == ExpenseKind.expense).toList();
+    final pagos = expenses.where((e) => e.kind == ExpenseKind.payment).toList();
+    final gastosG = group(gastos);
+    final pagosG = group(pagos);
 
     // Compras de material: los ingresos del día con su costo.
-    final ingresos =
-        material.where((m) => m.type == MaterialMovementType.ingreso).toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final ingresos = material
+        .where((m) => m.type == MaterialMovementType.ingreso)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     num purchasesTotal = 0;
     var withoutCost = 0;
     final purchases = <PurchaseLine>[];
@@ -470,15 +496,19 @@ class DaySummary {
         ActivityEvent(
           at: e.createdAt,
           kind: ActivityKind.expense,
-          title: 'Gasto: ${e.description}',
-          detail: '${formatCop(e.amount)} · pagó ${_clean(e.paidBy) ?? 'sin dato'}',
+          title: e.kind == ExpenseKind.payment
+              ? 'Pago realizado: ${e.description}'
+              : 'Gasto: ${e.description}',
+          detail:
+              '${formatCop(e.amount)} · pagó ${_clean(e.paidBy) ?? 'sin dato'}',
           actor: e.createdByName,
         ),
       for (final m in material)
         ActivityEvent(
           at: m.createdAt,
           kind: ActivityKind.material,
-          title: '${m.type == MaterialMovementType.ingreso ? 'Ingreso' : 'Salida'}'
+          title:
+              '${m.type == MaterialMovementType.ingreso ? 'Ingreso' : 'Salida'}'
               ' ${m.consecutive} · ${m.material}',
           detail: '${formatQuantity(m.quantity)} ${m.unit.toLowerCase()}',
           actor: m.createdByName,
@@ -499,10 +529,14 @@ class DaySummary {
       paymentsCount: payments.length,
       byReceiver: byReceiver,
       byDestination: byDestination,
-      expensesTotal: expensesTotal,
-      expensesCount: expenses.length,
-      expensesByPayer: expensesByPayer,
-      topExpenses: topExpenses,
+      expensesTotal: gastosG.total,
+      expensesCount: gastos.length,
+      expensesByPayer: gastosG.byPayer,
+      topExpenses: gastosG.top,
+      payoutsTotal: pagosG.total,
+      payoutsCount: pagos.length,
+      payoutsByPayer: pagosG.byPayer,
+      topPayouts: pagosG.top,
       materialIn: MaterialSummary.from(ingresos),
       materialOut: MaterialSummary.from(
         material.where((m) => m.type == MaterialMovementType.salida).toList(),

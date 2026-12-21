@@ -390,6 +390,7 @@ quien registra el ingreso pueda anotar el costo sin poder leerlo después.
 | `category`         | String?    | De `expense_categories`, opcional.        |
 | `paidBy`           | String     | De `expense_payers`. Quién puso la plata. |
 | `photoUrl`         | String?    | Download URL del soporte. Opcional: mejor registrar sin foto que no registrar. |
+| `kind`             | String?    | `expense` (gasto de bodega) o `payment` (pago, mismo formato pero se lleva y se informa aparte). Ausente en documentos anteriores: se lee como `expense`. |
 | `photoStoragePath` | String?    | `expenses/{id}/receipt.jpg`; permite borrar el archivo al quitar la foto o borrar el gasto. |
 | `notes`            | String?    |                                           |
 | `createdBy` / `createdByName` / `createdAt` | | Igual que `Sale`.         |

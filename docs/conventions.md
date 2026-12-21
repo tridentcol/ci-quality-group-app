@@ -288,3 +288,11 @@ la protagonista, abre directo en el buscador (`SearchFilterHeader`).
 - **Zonas táctiles**: mínimo 48 dp (chips y botones). **Contraste** de texto
   pequeño ≥ 4,5:1: usa `onSurface` con alpha ≥ 0,7 para texto secundario.
 
+- **Lo principal a la vista, lo acumulado aparte.** Una pantalla muestra lo
+  que importa ahora (p. ej. lo cobrado hoy). Los totales grandes o históricos
+  (deudas, acumulados) van en una pantalla propia con botón de regreso, abierta
+  desde un botón claro; no como aviso pegado a la cifra principal.
+- **Batería antes de entregar UI nueva** (regla 13 de `CLAUDE.md`): ancho 360,
+  420, 760 y escritorio; que no se corte ni se solape nada; zonas táctiles ≥ 48 dp;
+  contraste; navegación con teclado (Tab/Enter); nombres de lector de pantalla
+  completos; y recorrer el flujo real con datos inventados en el emulador.

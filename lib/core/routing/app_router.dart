@@ -11,6 +11,7 @@ import '../../features/admin/presentation/materials_breakdown_screen.dart';
 import '../../features/admin/presentation/payers_breakdown_screen.dart';
 import '../../features/admin/presentation/payments_via_delegation_screen.dart';
 import '../../features/auditor/presentation/auditor_dashboard_screen.dart';
+import '../../features/cashier/presentation/cash_accumulated_screen.dart';
 import '../../features/cashier/presentation/cash_close_screen.dart';
 import '../../features/cashier/presentation/cashier_home_screen.dart';
 import '../../features/cashier/presentation/sale_payments_screen.dart';
@@ -112,6 +113,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (!allowed(AppModule.cashClose)) return home;
         // Con caja, el cierre es una pestaña de la propia pantalla de caja.
         if (allowed(AppModule.cashier)) return '/cashier?tab=cierre';
+      } else if (loc == '/cashier/acumulado') {
+        if (!allowed(AppModule.cashier) && !allowed(AppModule.cashClose)) {
+          return home;
+        }
       } else if (loc.startsWith('/cashier') && !allowed(AppModule.cashier)) {
         return home;
       }
@@ -416,7 +421,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'new',
-            builder: (_, __) => const ExpenseFormScreen(),
+            builder: (_, state) => ExpenseFormScreen(
+              kind: state.uri.queryParameters['kind'] == 'payment'
+                  ? ExpenseKind.payment
+                  : ExpenseKind.expense,
+            ),
           ),
           GoRoute(
             path: ':id',
@@ -458,6 +467,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'cierre',
             builder: (_, __) => const CashCloseScreen(),
+          ),
+          GoRoute(
+            path: 'acumulado',
+            builder: (_, __) => const CashAccumulatedScreen(),
           ),
           GoRoute(
             path: ':saleId',

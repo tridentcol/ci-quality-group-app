@@ -12,6 +12,8 @@ class AppTheme {
     final base = ThemeData(
       brightness: Brightness.light,
       useMaterial3: true,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: const ColorScheme.light(
         primary: AppColors.treeGreen,
         onPrimary: AppColors.white,
@@ -36,6 +38,8 @@ class AppTheme {
     final base = ThemeData(
       brightness: Brightness.dark,
       useMaterial3: true,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.leafGreen,
         onPrimary: AppColors.ink,
@@ -163,7 +167,14 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: base.colorScheme.primary,
+          minimumSize: const Size(48, 48),
           textStyle: base.textTheme.labelLarge,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          textStyle: WidgetStatePropertyAll(base.textTheme.labelLarge),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

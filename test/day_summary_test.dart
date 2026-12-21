@@ -219,6 +219,28 @@ void main() {
       ]);
     });
 
+    test('los pagos van aparte de los gastos y también restan del resultado',
+        () {
+      final s = _compute(
+        expenses: [
+          fixtureExpense('1', 'Gasolina', 100000, 'Caja'),
+          fixtureExpense(
+            '2',
+            'Nómina',
+            300000,
+            'Caja',
+            kind: ExpenseKind.payment,
+          ),
+        ],
+      );
+      expect(s.expensesTotal, 100000);
+      expect(s.expensesCount, 1);
+      expect(s.payoutsTotal, 300000);
+      expect(s.payoutsCount, 1);
+      expect(s.topPayouts.single.description, 'Nómina');
+      expect(s.result, -400000);
+    });
+
     test('separa ingresos y salidas de material sin mezclar unidades', () {
       final s = _compute(
         sales: const [],

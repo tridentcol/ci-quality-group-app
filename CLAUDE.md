@@ -82,6 +82,15 @@ Firestore + reglas de seguridad.
     apilan en una pantalla con scroll: se dividen con un `SegmentedButton`
     (Hoy | Historial, Resumen | Movimientos) y cada vista abre con lo
     esencial, sin tener que bajar. Pocos pasos y poco scroll.
+13. **Accesibilidad y UI/UX primero, en todo lo que se haga.** Fácil de
+    usar, todo visible, ágil. Lo importante a la vista sin buscar; lo
+    secundario en una pantalla aparte (con botón de regreso), nunca como
+    ruido junto a lo principal. Objetivos táctiles de 48 dp o más, contraste
+    legible, nombres para lector de pantalla, sin textos cortados con letra
+    grande ni en pantallas angostas, pocos pasos y mensajes claros. Toda
+    pantalla o cambio de UI se prueba antes de entregar (ancho 360 y de
+    escritorio, teclado, contraste y lectura por semántica). Detalle en
+    `docs/conventions.md` → "Navegación, acciones y accesibilidad".
 
 ---
 
@@ -230,7 +239,7 @@ usuario puede tener varios módulos. `admin` es la única bandera real
 | `sales`     | `/sales/*`                                  | r/w `sales` (edita lo suyo en 24 h)        |
 | `cashier`   | `/cashier/*`                                | procesar ventas y abonos                   |
 | `cashClose` | pestaña "Cierre" de `/cashier` (o `/cashier/cierre` si no tiene caja) | abrir/cerrar caja; descarga el informe en PDF; lee ventas, abonos, gastos y material |
-| `expenses`  | `/expenses/*`                               | r/w `expenses`                             |
+| `expenses`  | `/expenses/*` (pestañas Gastos y Pagos)     | r/w `expenses` (`kind`: gasto o pago)      |
 | `hours`     | `/hours/*` (incluye turnos), `/hours/shifts` | r/w `hours_entries`, `work_shifts`; en `workers` solo `shiftId` |
 | `material`  | `/material/*`                               | r/w `material_entries`                     |
 | `audit`     | `/audit` (filtrado por `auditFilter`)       | solo lectura de `sales`                    |
