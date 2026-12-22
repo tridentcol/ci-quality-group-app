@@ -290,47 +290,71 @@ class _FilterBar extends StatelessWidget {
     final rangeLabel = range == null
         ? 'Rango de fecha'
         : '${formatDate(range!.start)} – ${formatDate(range!.end)}';
+    final narrow = MediaQuery.sizeOf(context).width < 480;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: TextField(
-              controller: searchCtrl,
-              onChanged: onSearchChanged,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'Consecutivo o cliente',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: searchCtrl.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () {
-                          searchCtrl.clear();
-                          onSearchChanged('');
-                        },
-                      ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 0,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: searchCtrl,
+                  onChanged: onSearchChanged,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Consecutivo o cliente',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: searchCtrl.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () {
+                              searchCtrl.clear();
+                              onSearchChanged('');
+                            },
+                          ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 0,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              // En celular el buscador necesita todo el ancho: el rango pasa a un
+              // icono y, si hay uno elegido, su chip va debajo.
+              if (narrow)
+                IconButton.filledTonal(
+                  tooltip: 'Rango de fecha',
+                  onPressed: onRangeTap,
+                  icon: const Icon(Icons.event_outlined),
+                )
+              else
+                InputChip(
+                  avatar: const Icon(Icons.event_outlined, size: 18),
+                  label: Text(
+                    rangeLabel,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  onPressed: onRangeTap,
+                  onDeleted: onRangeClear,
+                ),
+            ],
           ),
-          const SizedBox(width: 8),
-          InputChip(
-            avatar: const Icon(Icons.event_outlined, size: 18),
-            label: Text(
-              rangeLabel,
-              style: theme.textTheme.bodySmall,
+          if (narrow && range != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                avatar: const Icon(Icons.event_outlined, size: 18),
+                label: Text(rangeLabel, style: theme.textTheme.bodySmall),
+                onPressed: onRangeTap,
+                onDeleted: onRangeClear,
+              ),
             ),
-            onPressed: onRangeTap,
-            onDeleted: onRangeClear,
-          ),
         ],
       ),
     );
@@ -487,8 +511,25 @@ class _DebtsTab extends StatelessWidget {
       );
     }
 
+    bool isReceivable(Sale s) =>
+        s.state == SaleState.procesada &&
+        s.outstandingBalance > 0 &&
+        s.financialStatus != SaleFinancialStatus.lost;
+    final receivables = sales.where(isReceivable).toList();
+    final overdueTotal = receivables
+        .where(
+          (s) => s.creditDueDate != null && s.creditDueDate!.isBefore(now),
+        )
+        .fold<num>(0, (a, s) => a + s.outstandingBalance);
+
     return Column(
       children: [
+        _DebtsSummary(
+          total: receivables.fold<num>(0, (a, s) => a + s.outstandingBalance),
+          count: receivables.length,
+          overdueTotal: overdueTotal,
+          overdueCount: overdueCount,
+        ),
         if (overdueCount > 0)
           _OverdueBanner(
             count: overdueCount,
@@ -508,6 +549,86 @@ class _DebtsTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Total por cobrar y cuánto de eso ya venció, siempre a la vista arriba de la
+/// lista (respeta la búsqueda y el rango de fechas activos).
+class _DebtsSummary extends StatelessWidget {
+  const _DebtsSummary({
+    required this.total,
+    required this.count,
+    required this.overdueTotal,
+    required this.overdueCount,
+  });
+
+  final num total;
+  final int count;
+  final num overdueTotal;
+  final int overdueCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget block(String label, num value, String detail, {bool alert = false}) {
+      return Expanded(
+        child: Semantics(
+          container: true,
+          label: '$label ${formatCop(value)}, $detail',
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.labelLarge),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatCop(value),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: alert ? theme.colorScheme.error : null,
+                    ),
+                  ),
+                ),
+                Text(detail, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: theme.colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              block(
+                'Por cobrar',
+                total,
+                '$count ${count == 1 ? 'venta' : 'ventas'}',
+              ),
+              const SizedBox(width: 12),
+              block(
+                'Vencido',
+                overdueTotal,
+                overdueCount == 0
+                    ? 'Nada vencido'
+                    : '$overdueCount ${overdueCount == 1 ? 'venta' : 'ventas'}',
+                alert: overdueCount > 0,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -739,27 +860,42 @@ class _CashierSaleCard extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: _Metric(
-                      label: 'Total',
-                      value: formatCop(sale.totalValue),
-                    ),
-                  ),
-                  Expanded(
-                    child: _Metric(
-                      label: 'Pagado',
-                      value: formatCop(sale.paidAmount),
-                    ),
-                  ),
                   Expanded(
                     child: _Metric(
                       label: 'Saldo',
                       value: formatCop(sale.outstandingBalance),
                       emphasized: sale.outstandingBalance > 0,
+                      large: true,
                     ),
                   ),
+                  if (canCollect) ...[
+                    const SizedBox(width: 12),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                      ),
+                      onPressed: () {
+                        final actor =
+                            ref.read(currentProfileProvider).valueOrNull;
+                        if (actor == null) return;
+                        showRegisterPaymentSheet(context, ref, sale, actor);
+                      },
+                      icon: const Icon(Icons.payments_outlined),
+                      label: const Text('Cobrar'),
+                    ),
+                  ],
                 ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Total ${formatCop(sale.totalValue)} · '
+                'Pagado ${formatCop(sale.paidAmount)}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                ),
               ),
               if (isOverdue || sale.creditDueDate != null) ...[
                 const SizedBox(height: 8),
@@ -787,26 +923,6 @@ class _CashierSaleCard extends ConsumerWidget {
                   ],
                 ),
               ],
-              if (canCollect) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                    ),
-                    onPressed: () {
-                      final actor =
-                          ref.read(currentProfileProvider).valueOrNull;
-                      if (actor == null) return;
-                      showRegisterPaymentSheet(context, ref, sale, actor);
-                    },
-                    icon: const Icon(Icons.payments_outlined),
-                    label: Text('Cobrar ${formatCop(sale.outstandingBalance)}'),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -820,10 +936,14 @@ class _Metric extends StatelessWidget {
     required this.label,
     required this.value,
     this.emphasized = false,
+    this.large = false,
   });
   final String label;
   final String value;
   final bool emphasized;
+
+  /// El dato principal de la tarjeta (el saldo): más grande que el resto.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -837,11 +957,19 @@ class _Metric extends StatelessWidget {
             color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: emphasized ? FontWeight.w700 : FontWeight.w500,
-            color: emphasized ? theme.colorScheme.error : null,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: (large
+                    ? theme.textTheme.titleLarge
+                    : theme.textTheme.bodyMedium)
+                ?.copyWith(
+              fontWeight:
+                  emphasized || large ? FontWeight.w700 : FontWeight.w500,
+              color: emphasized ? theme.colorScheme.error : null,
+            ),
           ),
         ),
       ],

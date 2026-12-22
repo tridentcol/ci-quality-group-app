@@ -7,6 +7,15 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Sin publicar]
+
+### Pulido de diseño en celular (tanda 1)
+- **Deudas:** tarjeta arriba con el total por cobrar y lo vencido.
+- **Tarjeta de venta:** el saldo es lo principal (grande), con Cobrar al lado; Total y Pagado en una línea debajo.
+- **Más compacto:** cabeceras de totales más bajas y filtros de fecha en una sola fila (Hoy, Semana, Mes, 30 días).
+- **Buscador de Caja:** a todo el ancho en celular; el rango de fechas pasa a un icono.
+- **Legibilidad:** textos de apoyo y etiquetas de la barra inferior más grandes.
+
 ## [1.12.0+28] — 2026-12-21
 
 ### Pagos, cierre más claro y acumulado aparte

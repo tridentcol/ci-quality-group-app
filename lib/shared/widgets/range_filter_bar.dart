@@ -113,16 +113,19 @@ class RangeFilterBar extends StatelessWidget {
               ),
               _Chip(
                 label: 'Esta semana',
+                short: 'Semana',
                 selected: activePreset == _RangePreset.week,
                 onTap: () => _applyPreset(_RangePreset.week),
               ),
               _Chip(
                 label: 'Este mes',
+                short: 'Mes',
                 selected: activePreset == _RangePreset.month,
                 onTap: () => _applyPreset(_RangePreset.month),
               ),
               _Chip(
                 label: 'Últimos 30 días',
+                short: '30 días',
                 selected: activePreset == _RangePreset.last30,
                 onTap: () => _applyPreset(_RangePreset.last30),
               ),
@@ -163,11 +166,16 @@ enum _RangePreset { today, week, month, last30 }
 class _Chip extends StatelessWidget {
   const _Chip({
     required this.label,
+    this.short,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+
+  /// Texto visible más corto para que los cuatro quepan en una fila a 360 px;
+  /// el lector de pantalla sigue leyendo [label].
+  final String? short;
   final bool selected;
   final VoidCallback onTap;
 
@@ -194,13 +202,13 @@ class _Chip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                label,
+                short ?? label,
                 style: TextStyle(
                   color: fg,
                   fontSize: 13,

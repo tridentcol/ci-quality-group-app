@@ -33,8 +33,8 @@ class HeroBanner extends StatelessWidget {
     final onPrimary = theme.colorScheme.onPrimary;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
         color: theme.colorScheme.primary,
         borderRadius: BorderRadius.circular(16),
@@ -52,28 +52,28 @@ class HeroBanner extends StatelessWidget {
                 child: Text(
                   title,
                   style: theme.textTheme.bodySmall
-                      ?.copyWith(color: onPrimary.withValues(alpha: 0.75)),
+                      ?.copyWith(color: onPrimary.withValues(alpha: 0.85)),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               primaryValue,
               maxLines: 1,
-              style: theme.textTheme.headlineMedium
+              style: theme.textTheme.headlineSmall
                   ?.copyWith(color: onPrimary, fontWeight: FontWeight.w700),
             ),
           ),
           if (secondary != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               secondary!,
               style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: onPrimary.withValues(alpha: 0.75)),
+                  ?.copyWith(color: onPrimary.withValues(alpha: 0.85)),
             ),
           ],
           if (children.isNotEmpty) ...[

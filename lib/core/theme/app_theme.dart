@@ -77,6 +77,10 @@ class AppTheme {
           base.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
       titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      // Los textos de apoyo de Material (11–12 px) se leen mal en el celular.
+      bodySmall: base.bodySmall?.copyWith(fontSize: 13, height: 1.4),
+      labelMedium: base.labelMedium?.copyWith(fontSize: 13),
+      labelSmall: base.labelSmall?.copyWith(fontSize: 12.5),
       bodyLarge: base.bodyLarge?.copyWith(height: 1.45),
       bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
       labelLarge: base.labelLarge
@@ -175,6 +179,11 @@ class AppTheme {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           textStyle: WidgetStatePropertyAll(base.textTheme.labelLarge),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        labelTextStyle: WidgetStatePropertyAll(
+          base.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
