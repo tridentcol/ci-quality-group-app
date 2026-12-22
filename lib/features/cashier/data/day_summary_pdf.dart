@@ -126,7 +126,7 @@ class DaySummaryPdf {
                     ),
                   ),
                   pw.Text(
-                    'Cierre de caja',
+                    shift.isDay ? 'Informe de caja' : 'Cierre de caja',
                     style: pw.TextStyle(
                       fontSize: 20,
                       color: _ink,
@@ -149,8 +149,10 @@ class DaySummaryPdf {
                 ),
                 if (closedAt != null)
                   pw.Text(
-                    'Caja cerrada ${formatDateTime(closedAt)}'
-                    '${by == null ? '' : ' por $by'}',
+                    shift.isDay
+                        ? 'Con lo registrado hasta ${formatDateTime(closedAt)}'
+                        : 'Caja cerrada ${formatDateTime(closedAt)}'
+                            '${by == null ? '' : ' por $by'}',
                     style: const pw.TextStyle(fontSize: 8.5, color: _muted),
                   ),
               ],
@@ -190,12 +192,19 @@ class DaySummaryPdf {
           subtitleColor: (result ?? 0) < 0 ? _bad : _muted,
         ),
         pw.SizedBox(width: 8),
-        _kpi(
-          'Efectivo contado',
-          formatCop(s.shift.countedCash ?? 0),
-          s.shift.balances ? 'La caja cuadra' : 'Con diferencias',
-          subtitleColor: s.shift.balances ? _muted : _bad,
-        ),
+        if (s.shift.hasCount)
+          _kpi(
+            'Efectivo contado',
+            formatCop(s.shift.countedCash ?? 0),
+            s.shift.balances ? 'La caja cuadra' : 'Con diferencias',
+            subtitleColor: s.shift.balances ? _muted : _bad,
+          )
+        else
+          _kpi(
+            'Efectivo cobrado',
+            formatCop(s.cashReceived),
+            'Sin conteo de caja',
+          ),
       ],
     );
   }
@@ -216,8 +225,10 @@ class DaySummaryPdf {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(label,
-                style: const pw.TextStyle(fontSize: 8, color: _muted),),
+            pw.Text(
+              label,
+              style: const pw.TextStyle(fontSize: 8, color: _muted),
+            ),
             pw.SizedBox(height: 3),
             pw.Text(
               value ?? 'No disponible',
@@ -356,6 +367,21 @@ class DaySummaryPdf {
 
   static pw.Widget _cashSection(DaySummary s) {
     final shift = s.shift;
+    if (!shift.hasCount) {
+      // Día sin conteo: solo lo que dice el sistema.
+      return _section(
+        'Caja',
+        _table(
+          headers: const ['', 'Según el sistema'],
+          rows: [
+            ['Efectivo cobrado', formatCop(s.cashReceived)],
+            ['Transferencias recibidas', formatCop(s.transferReceived)],
+          ],
+          widths: const [4, 3],
+          total: ['Total cobrado', formatCop(s.totalReceived)],
+        ),
+      );
+    }
     final cashDiff = shift.cashDiscrepancy ?? 0;
     final transferDiff = shift.transferDiscrepancy ?? 0;
     final reasons = <String>[

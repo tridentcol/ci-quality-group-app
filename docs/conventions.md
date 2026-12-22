@@ -261,7 +261,7 @@ buscar algo del historial no debe obligar a ver y bajar lo de hoy. Se divide
 con un `SegmentedButton` de dos opciones, con la misma pantalla y sin
 navegar a otra:
 
-- Cierre de caja (pestaña "Cierre" de Caja): **Hoy** | **Historial**.
+- Cierre de caja (pestaña "Cierre" de Caja): **Hoy** (día en curso, automático) | **Historial** (días anteriores).
 - Material del admin y Auditor: **Resumen** | **Movimientos** / **Ventas**.
 
 Cada vista abre con lo esencial a la vista, sin scroll. Si la lista es

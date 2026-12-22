@@ -196,12 +196,23 @@ Ver `docs/workflows.md` → "Agregar un campo core a Sale".
 
 ## Informe del día (cierre de caja)
 
-El cierre vive como la pestaña **Cierre** de la pantalla de Caja
-(`CashierHomeScreen` → `CashClosePanel`). Quien tiene el módulo de cierre
-pero no el de caja lo ve como pantalla propia en `/cashier/cierre`
-(`CashCloseScreen`). Al pedir el informe de un cierre, `CashSummaryService`:
+La caja es **automática**: no se abre ni se cierra. Cada día calendario
+(hora de Colombia) es un informe que se arma con lo registrado; `Hoy` es
+siempre el día en curso y a la medianoche empieza otro en cero (base 0). El
+único dato propio es el **conteo opcional** de efectivo en
+`cash_days/{YYYY-MM-DD}` (`CashDayCount`, se puede repetir: queda el último).
+Los turnos antiguos de `cash_shifts` solo se leen para el historial.
 
-1. Lee los datos: abonos de la ventana del cierre `(periodStart, closedAt]`
+Vive como la pestaña **Cierre** de la pantalla de Caja
+(`CashierHomeScreen` → `CashClosePanel`, vistas Hoy | Historial). Quien tiene
+el módulo de cierre pero no el de caja lo ve como pantalla propia en
+`/cashier/cierre` (`CashCloseScreen`). Para un día se arma un `CashShift`
+sintético (`CashShift.forDay`, `isDay: true`) que reutiliza `DaySummary` y el
+PDF; el historial (`DayHistory.build`, puro, con tests) junta cobros, gastos,
+conteos y turnos antiguos de los últimos 60 días. Al pedir el informe,
+`CashSummaryService`:
+
+1. Lee los datos: abonos de la ventana del informe `(periodStart, closedAt]` (día: de las 12:00 a. m. hasta ahora o el final del día)
    (de cada abono saca su venta, `sales/{id}/payments`), y ventas, gastos y
    material del `businessDate`, más los costos de compra
    (`material_costs`, solo admin). Una sección que no se pueda leer queda

@@ -564,6 +564,20 @@ Reglas:
 - Crea/actualiza: `admin`, `hours`.
 - Borra: solo `admin` (la app nunca borra, desactiva).
 
+### `cash_days/{YYYY-MM-DD}`
+
+Conteo **opcional** de la caja de un día (el día en sí no se abre ni se cierra).
+Id = fecha. Campos: `businessDate`, `countedCash`, `expectedCash`,
+`cashDiscrepancy` (+ `cashDiscrepancyReason`), `confirmedTransfer`,
+`expectedTransfer`, `transferDiscrepancy` (+ `transferDiscrepancyReason`),
+`withdrawalAmount?`, `remainingCash?`, `note?`, `countedBy`, `countedByName`,
+`countedAt`. Volver a contar reemplaza el conteo. Lee: `admin` o
+`cashClose ≥ 1`; escribe: `admin` o `cashClose ≥ 2`; borra: `admin`.
+
+> Obsoletos desde el cierre automático (ya no se crean, los cierres antiguos
+> se siguen leyendo): `settings/cash_register`, `settings/cash_register_config`
+> y `cash_shifts`.
+
 ### `settings/cash_register`
 
 `CashRegister` — estado runtime de la caja (cierre de caja). Singleton.

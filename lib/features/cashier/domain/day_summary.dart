@@ -364,7 +364,10 @@ class DaySummary {
     final byReceiver = [
       for (final e in receivers.entries)
         ReceivedLine(
-            name: e.key, cash: e.value.cash, transfer: e.value.transfer,),
+          name: e.key,
+          cash: e.value.cash,
+          transfer: e.value.transfer,
+        ),
     ]..sort((a, b) => b.total.compareTo(a.total));
     final byDestination = [
       for (final e in destinations.entries)
@@ -451,20 +454,29 @@ class DaySummary {
 
     // Actividad del día, en orden de hora.
     final events = <ActivityEvent>[
-      ActivityEvent(
-        at: shift.openedAt,
-        kind: ActivityKind.cash,
-        title: 'Se abrió la caja',
-        detail: 'Base ${formatCop(shift.openingFloat)}',
-        actor: shift.openedByName,
-      ),
-      if (shift.closedAt != null)
+      if (!shift.isDay) ...[
         ActivityEvent(
-          at: shift.closedAt!,
+          at: shift.openedAt,
           kind: ActivityKind.cash,
-          title: 'Se cerró la caja',
+          title: 'Se abrió la caja',
+          detail: 'Base ${formatCop(shift.openingFloat)}',
+          actor: shift.openedByName,
+        ),
+        if (shift.closedAt != null)
+          ActivityEvent(
+            at: shift.closedAt!,
+            kind: ActivityKind.cash,
+            title: 'Se cerró la caja',
+            detail: shift.balances ? 'La caja cuadra' : 'Con diferencias',
+            actor: shift.closedByName ?? '—',
+          ),
+      ] else if (shift.countedAt != null)
+        ActivityEvent(
+          at: shift.countedAt!,
+          kind: ActivityKind.cash,
+          title: 'Se contó la caja',
           detail: shift.balances ? 'La caja cuadra' : 'Con diferencias',
-          actor: shift.closedByName ?? '—',
+          actor: shift.countedByName ?? '—',
         ),
       for (final s in sales)
         ActivityEvent(

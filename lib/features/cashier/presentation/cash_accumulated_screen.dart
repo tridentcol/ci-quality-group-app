@@ -14,7 +14,6 @@ import '../../auth/data/auth_repository.dart';
 import '../../sales/domain/sale.dart';
 import '../data/cash_shift_repository.dart';
 import '../data/cashier_repository.dart';
-import '../domain/cash_register.dart';
 
 /// Lo acumulado: lo que se debe y lo que hay en caja sumando todo, aparte de
 /// "lo de hoy". Vive en su propia pantalla para que esas cifras grandes no
@@ -35,7 +34,6 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final processed = ref.watch(salesByStatesProvider(processedStatesQuery));
-    final register = ref.watch(cashRegisterProvider).valueOrNull;
     final canOpenSale = ref.watch(
       currentProfileProvider
           .select((p) => p.valueOrNull?.can(AppModule.cashier) ?? false),
@@ -110,10 +108,8 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
           ),
         ),
       ),
-      if (register != null && register.isOpen) ...[
-        const SizedBox(height: 12),
-        _TotalInBox(register: register),
-      ],
+      const SizedBox(height: 12),
+      const _TotalInBox(),
     ];
     final debtWidgets = <Widget>[
       Text(
@@ -216,18 +212,17 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
   }
 }
 
-/// Con la caja abierta: de qué se compone lo que debe haber, separando lo de
-/// hoy de los abonos de deudas y días anteriores.
+/// De qué se compone lo que debe haber hoy, separando lo de hoy de los abonos
+/// de deudas y días anteriores.
 class _TotalInBox extends ConsumerWidget {
-  const _TotalInBox({required this.register});
-  final CashRegister register;
+  const _TotalInBox();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final repo = ref.watch(cashShiftRepositoryProvider);
     return FutureBuilder<CashShiftExpectation>(
-      future: repo.liveExpectation(register),
+      future: repo.expectationForDay(AppClock.now()),
       builder: (context, snap) {
         final e = snap.data;
         Widget row(String label, num v, {bool strong = false}) => Padding(
@@ -259,17 +254,13 @@ class _TotalInBox extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       Text('Efectivo', style: theme.textTheme.labelLarge),
-                      row('Base de apertura', e.openingFloat),
-                      row(
-                        'Cobrado hoy',
-                        e.expectedCash - e.openingFloat - e.otherCash,
-                      ),
+                      row('Cobrado hoy', e.todayCash),
                       row('Abonos de deudas y días anteriores', e.otherCash),
                       const Divider(height: 12),
                       row('Total efectivo', e.expectedCash, strong: true),
                       const SizedBox(height: 10),
                       Text('Transferencias', style: theme.textTheme.labelLarge),
-                      row('Cobrado hoy', e.expectedTransfer - e.otherTransfer),
+                      row('Cobrado hoy', e.todayTransfer),
                       row(
                         'Abonos de deudas y días anteriores',
                         e.otherTransfer,

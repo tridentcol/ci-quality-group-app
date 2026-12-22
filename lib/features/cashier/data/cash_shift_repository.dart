@@ -7,83 +7,52 @@ import '../../../core/utils/dates.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/app_user.dart';
 import '../../sales/domain/payment.dart';
-import '../domain/cash_register.dart';
-import '../domain/cash_register_config.dart';
+import '../domain/cash_day_count.dart';
 import '../domain/cash_shift.dart';
 
-/// Resultado del cálculo del esperado de una ventana de caja. `cash` y
-/// `transfer` ya incluyen (o no) la base según quién lo pida: el esperado
-/// en vivo y el del cierre la suman aparte.
-typedef ExpectedTotals = ({
-  num cash,
-  num transfer,
-  num preOpen,
-  int count,
-  num otherCash,
-  num otherTransfer,
-});
+/// Lo que el sistema espera tener de un día, sacado de los abonos recibidos.
+/// La base de cada día es cero, así que el efectivo esperado es solo lo
+/// cobrado en efectivo.
+class CashShiftExpectation {
+  const CashShiftExpectation({
+    required this.expectedCash,
+    required this.expectedTransfer,
+    required this.paymentsCount,
+    this.otherCash = 0,
+    this.otherTransfer = 0,
+  });
 
-/// Acceso al cierre de caja. Tres documentos:
-///   - `settings/cash_register`     → estado runtime (singleton).
-///   - `settings/cash_register_config` → hora de cierre (admin-only).
-///   - `cash_shifts/{shiftId}`      → ledger append-only de turnos.
-///
-/// El esperado se calcula leyendo los `payments` de la ventana
-/// `(periodStart, until]` con un collection group query (mismo criterio que
-/// `SalesMetrics`). Esa lectura corre FUERA de `runTransaction` porque las
-/// transacciones no admiten queries de subcolección — igual que
-/// `SalesRepository.deleteSale`. La transacción solo sincroniza el singleton
-/// con el doc del turno para que ambos queden siempre consistentes.
+  final num expectedCash;
+  final num expectedTransfer;
+  final int paymentsCount;
+
+  /// Parte que viene de abonos a deudas o a ventas de otros días (no de las
+  /// ventas de ese día).
+  final num otherCash;
+  final num otherTransfer;
+
+  num get todayCash => expectedCash - otherCash;
+  num get todayTransfer => expectedTransfer - otherTransfer;
+}
+
+/// Acceso a la caja. Cada día es un informe que se arma solo, sin abrir ni
+/// cerrar nada: lo que se cobró, se gastó y se pagó ese día calendario
+/// (hora de Colombia). Lo único que se guarda es el conteo opcional de un día
+/// (`cash_days/{YYYY-MM-DD}`). Los turnos antiguos (`cash_shifts`) se siguen
+/// leyendo para el historial.
 class CashShiftRepository {
   CashShiftRepository(this._firestore);
 
   final FirebaseFirestore _firestore;
 
-  DocumentReference<Map<String, dynamic>> get _registerRef => _firestore
-      .collection(FirestorePaths.settings)
-      .doc(FirestorePaths.cashRegisterSettings);
-
-  DocumentReference<Map<String, dynamic>> get _configRef => _firestore
-      .collection(FirestorePaths.settings)
-      .doc(FirestorePaths.cashRegisterConfigSettings);
-
   CollectionReference<Map<String, dynamic>> get _shiftsCol =>
       _firestore.collection(FirestorePaths.cashShifts);
 
-  /// Estado de la caja. Si el doc no existe (nunca se abrió), emite
-  /// [CashRegister.closed].
-  Stream<CashRegister> watchRegister() {
-    return _registerRef.snapshots().map(CashRegister.fromSnapshot);
-  }
+  CollectionReference<Map<String, dynamic>> get _daysCol =>
+      _firestore.collection(FirestorePaths.cashDays);
 
-  /// Configuración del cierre. Lazy default si el doc no existe.
-  Stream<CashRegisterConfig> watchConfig() {
-    return _configRef.snapshots().map((snap) {
-      if (!snap.exists || snap.data() == null) {
-        return const CashRegisterConfig.defaults();
-      }
-      return CashRegisterConfig.fromMap(snap.data()!);
-    });
-  }
-
-  Future<void> saveConfig(CashRegisterConfig config) async {
-    await _configRef.set(config.toMap(), SetOptions(merge: true));
-  }
-
-  /// El turno abierto, si hay uno. Se resuelve por el `openShiftId` del
-  /// singleton para no depender de un query por `status`.
-  Stream<CashShift?> watchOpenShift() {
-    return watchRegister().asyncMap((register) async {
-      final shiftId = register.openShiftId;
-      if (!register.isOpen || shiftId == null) return null;
-      final snap = await _shiftsCol.doc(shiftId).get();
-      if (!snap.exists) return null;
-      return CashShift.fromSnapshot(snap);
-    });
-  }
-
-  /// Cierres ya cerrados, más recientes primero. Filtramos por `status` en
-  /// memoria para no requerir un índice compuesto `status + businessDate`.
+  /// Turnos antiguos ya cerrados, más recientes primero. Filtramos por
+  /// `status` en memoria para no requerir un índice compuesto.
   Stream<List<CashShift>> watchClosedShifts({int limit = 150}) {
     return _shiftsCol
         .orderBy('businessDate', descending: true)
@@ -93,68 +62,86 @@ class CashShiftRepository {
           (snap) => snap.docs
               .map(CashShift.fromSnapshot)
               .where((s) => s.status == CashShiftStatus.closed)
-              .toList()
-            // Dos cierres el mismo día: el último arriba.
-            ..sort((a, b) {
-              final byDay = b.businessDate.compareTo(a.businessDate);
-              if (byDay != 0) return byDay;
-              return (b.closedAt ?? b.openedAt)
-                  .compareTo(a.closedAt ?? a.openedAt);
-            }),
+              .toList(),
         );
   }
 
-  /// Suma el efectivo y la transferencia de los payments recibidos en
-  /// `(periodStart, until]`. `preOpen` cuenta lo recibido en
-  /// `(periodStart, openedAt)` — informativo. NO incluye la base: quien lo
-  /// llame la suma según necesite.
+  /// Conteo de un día, en vivo. `null` si ese día no se contó.
+  Stream<CashDayCount?> watchCount(String businessDate) {
+    return _daysCol.doc(businessDate).snapshots().map(
+          (snap) => snap.exists && snap.data() != null
+              ? CashDayCount.fromSnapshot(snap)
+              : null,
+        );
+  }
+
+  Future<CashDayCount?> getCount(String businessDate) async {
+    final snap = await _daysCol.doc(businessDate).get();
+    return snap.exists && snap.data() != null
+        ? CashDayCount.fromSnapshot(snap)
+        : null;
+  }
+
+  /// Conteos entre dos fechas `YYYY-MM-DD` (ambas incluidas).
+  Future<List<CashDayCount>> countsBetween(String from, String to) async {
+    final snap = await _daysCol
+        .where(FieldPath.documentId, isGreaterThanOrEqualTo: from)
+        .where(FieldPath.documentId, isLessThanOrEqualTo: to)
+        .get();
+    return snap.docs.map(CashDayCount.fromSnapshot).toList();
+  }
+
+  /// Hasta cuándo llega el informe de [day]: ahora si es hoy, o el final de ese
+  /// día si ya pasó.
+  static DateTime untilFor(DateTime day) {
+    final now = AppClock.now();
+    final end = endOfDay(day);
+    return end.isAfter(now) ? now : end;
+  }
+
+  /// Suma el efectivo y la transferencia de los abonos recibidos en [day].
   ///
-  /// Mismo criterio de método que `SalesMetrics.compute` para no divergir:
-  /// si el payment no trae `cashAmount`/`transferAmount` (abonos viejos),
-  /// se infiere por `paymentMethod`.
-  Future<ExpectedTotals> computeExpected({
-    required DateTime periodStart,
-    required DateTime openedAt,
-    required DateTime until,
-    DateTime? businessDay,
-  }) async {
-    final start = Timestamp.fromDate(AppClock.toInstant(periodStart));
-    final end = Timestamp.fromDate(AppClock.toInstant(until));
+  /// Mismo criterio de método que `SalesMetrics.compute` para no divergir: si
+  /// el abono no trae `cashAmount`/`transferAmount` (abonos viejos), se infiere
+  /// por `paymentMethod`. Lo cobrado de ventas que no son de ese día se
+  /// informa aparte (`other*`).
+  Future<CashShiftExpectation> expectationForDay(DateTime day) async {
+    final from = startOfDay(day).subtract(const Duration(milliseconds: 1));
+    final until = untilFor(day);
     final snap = await _firestore
         .collectionGroup('payments')
-        .where('registeredAt', isGreaterThan: start)
-        .where('registeredAt', isLessThanOrEqualTo: end)
+        .where(
+          'registeredAt',
+          isGreaterThan: Timestamp.fromDate(AppClock.toInstant(from)),
+        )
+        .where(
+          'registeredAt',
+          isLessThanOrEqualTo: Timestamp.fromDate(AppClock.toInstant(until)),
+        )
         .get();
 
-    // Ventas del día del turno: lo que se cobra de cualquier otra venta es
-    // un abono de deuda o de un día anterior y se informa aparte.
-    Set<String>? todayIds;
-    if (businessDay != null) {
-      try {
-        final sales = await _firestore
-            .collection(FirestorePaths.sales)
-            .where(
-              'date',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(
-                AppClock.toInstant(startOfDay(businessDay)),
-              ),
-            )
-            .where(
-              'date',
-              isLessThanOrEqualTo: Timestamp.fromDate(
-                AppClock.toInstant(endOfDay(businessDay)),
-              ),
-            )
-            .get();
-        todayIds = {for (final d in sales.docs) d.id};
-      } catch (_) {
-        todayIds = null;
-      }
+    Set<String>? dayIds;
+    try {
+      final sales = await _firestore
+          .collection(FirestorePaths.sales)
+          .where(
+            'date',
+            isGreaterThanOrEqualTo:
+                Timestamp.fromDate(AppClock.toInstant(startOfDay(day))),
+          )
+          .where(
+            'date',
+            isLessThanOrEqualTo:
+                Timestamp.fromDate(AppClock.toInstant(endOfDay(day))),
+          )
+          .get();
+      dayIds = {for (final d in sales.docs) d.id};
+    } catch (_) {
+      dayIds = null;
     }
 
     num cash = 0;
     num transfer = 0;
-    num preOpen = 0;
     num otherCash = 0;
     num otherTransfer = 0;
     for (final doc in snap.docs) {
@@ -166,147 +153,39 @@ class CashShiftRepository {
       cash += pCash;
       transfer += pTransfer;
       final saleId = doc.reference.parent.parent?.id;
-      if (todayIds != null && (saleId == null || !todayIds.contains(saleId))) {
+      if (dayIds != null && (saleId == null || !dayIds.contains(saleId))) {
         otherCash += pCash;
         otherTransfer += pTransfer;
       }
-      if (p.registeredAt.isBefore(openedAt)) {
-        preOpen += pCash + pTransfer;
-      }
     }
-    return (
-      cash: cash,
-      transfer: transfer,
-      preOpen: preOpen,
-      count: snap.docs.length,
+    return CashShiftExpectation(
+      expectedCash: cash,
+      expectedTransfer: transfer,
+      paymentsCount: snap.docs.length,
       otherCash: otherCash,
       otherTransfer: otherTransfer,
     );
   }
 
-  /// Esperado en vivo de la caja abierta (hasta ahora). Reusa
-  /// [computeExpected] con `until = now` y suma la base al efectivo.
-  Future<CashShiftExpectation> liveExpectation(CashRegister register) async {
-    final periodStart = register.periodStart;
-    final openedAt = register.openedAt;
-    if (!register.isOpen || periodStart == null || openedAt == null) {
-      return const CashShiftExpectation(
-        expectedCash: 0,
-        expectedTransfer: 0,
-        preOpenReceived: 0,
-        paymentsCount: 0,
-        otherCash: 0,
-        otherTransfer: 0,
-      );
-    }
-    final base = register.openingFloat ?? 0;
-    final totals = await computeExpected(
-      periodStart: periodStart,
-      openedAt: openedAt,
-      until: AppClock.now(),
-      businessDay: openedAt,
-    );
-    return CashShiftExpectation(
-      expectedCash: base + totals.cash,
-      expectedTransfer: totals.transfer,
-      preOpenReceived: totals.preOpen,
-      paymentsCount: totals.count,
-      otherCash: totals.otherCash,
-      otherTransfer: totals.otherTransfer,
-      openingFloat: base,
-    );
-  }
-
-  /// Abre la caja. La base [openingFloat] viene precargada con el remanente
-  /// del último cierre (editable). El `periodStart` arranca donde terminó el
-  /// turno anterior — ventana contigua — o en `now` si es el primero.
-  Future<void> openShift({
+  /// Guarda el conteo de [day] (opcional, se puede repetir: queda el último).
+  /// El esperado se recalcula aquí, justo antes de guardar. Exige razón por
+  /// cada método que no cuadre.
+  Future<CashDayCount> saveCount({
     required AppUser actor,
-    required num openingFloat,
-    String? note,
-  }) async {
-    final now = AppClock.now();
-    final shiftRef = _shiftsCol.doc();
-    await _firestore.runTransaction((txn) async {
-      final regSnap = await txn.get(_registerRef);
-      final register = CashRegister.fromSnapshot(regSnap);
-      if (register.isOpen) {
-        throw StateError(
-          'La caja ya está abierta'
-          '${register.openedByName != null ? " por ${register.openedByName}" : ""}.',
-        );
-      }
-      final periodStart = register.lastClosedAt ?? now;
-      final cleanedNote = note?.trim();
-      final shift = CashShift(
-        id: shiftRef.id,
-        status: CashShiftStatus.open,
-        businessDate: CashShift.businessDateLabel(now),
-        openedBy: actor.uid,
-        openedByName: actor.fullName,
-        openedAt: now,
-        openingFloat: openingFloat,
-        periodStart: periodStart,
-        note: (cleanedNote != null && cleanedNote.isNotEmpty)
-            ? cleanedNote
-            : null,
-      );
-      txn.set(shiftRef, shift.toMap());
-      // Merge para conservar `lastClosedAt`/`lastRemainingCash` del ciclo
-      // anterior (los necesita la próxima apertura para precargar la base).
-      txn.set(
-        _registerRef,
-        {
-          'isOpen': true,
-          'openShiftId': shiftRef.id,
-          'openedBy': actor.uid,
-          'openedByName': actor.fullName,
-          'openedAt': Timestamp.fromDate(AppClock.toInstant(now)),
-          'openingFloat': openingFloat,
-          'periodStart': Timestamp.fromDate(AppClock.toInstant(periodStart)),
-        },
-        SetOptions(merge: true),
-      );
-    });
-  }
-
-  /// Cierra la caja con el arqueo. El esperado se calcula justo antes de la
-  /// transacción (query a payments). Exige razón por cada método que no
-  /// cuadre. Congela todos los campos en el doc del turno y devuelve el
-  /// `CashShift` cerrado.
-  Future<CashShift> closeShift({
-    required AppUser actor,
+    required DateTime day,
     required num countedCash,
     required num confirmedTransfer,
     String? cashReason,
     String? transferReason,
     num? withdrawalAmount,
     String? note,
-    String? businessDate,
   }) async {
-    final now = AppClock.now();
-    final regSnap = await _registerRef.get();
-    final register = CashRegister.fromSnapshot(regSnap);
-    final shiftId = register.openShiftId;
-    final periodStart = register.periodStart;
-    final openedAt = register.openedAt;
-    if (!register.isOpen ||
-        shiftId == null ||
-        periodStart == null ||
-        openedAt == null) {
-      throw StateError('No hay caja abierta para cerrar.');
+    if (startOfDay(day).isAfter(AppClock.now())) {
+      throw ArgumentError('No se puede contar un día que aún no llega.');
     }
-
-    final base = register.openingFloat ?? 0;
-    final totals = await computeExpected(
-      periodStart: periodStart,
-      openedAt: openedAt,
-      until: now,
-    );
-    final expectedCash = base + totals.cash;
-    final expectedTransfer = totals.transfer;
-    final cashDiscrepancy = countedCash - expectedCash;
-    final transferDiscrepancy = confirmedTransfer - expectedTransfer;
+    final expected = await expectationForDay(day);
+    final cashDiscrepancy = countedCash - expected.expectedCash;
+    final transferDiscrepancy = confirmedTransfer - expected.expectedTransfer;
 
     final cleanedCashReason = cashReason?.trim();
     final cleanedTransferReason = transferReason?.trim();
@@ -331,120 +210,47 @@ class CashShiftRepository {
         'El retiro no puede ser mayor al efectivo contado.',
       );
     }
-    final remainingCash = countedCash - withdrawal;
     final cleanedNote = note?.trim();
-
-    final shiftRef = _shiftsCol.doc(shiftId);
-    return _firestore.runTransaction<CashShift>((txn) async {
-      final freshReg = CashRegister.fromSnapshot(await txn.get(_registerRef));
-      if (!freshReg.isOpen || freshReg.openShiftId != shiftId) {
-        throw StateError('La caja ya no está abierta. Vuelve a intentar.');
-      }
-      final shiftSnap = await txn.get(shiftRef);
-      if (!shiftSnap.exists) {
-        throw StateError('El turno de caja ya no existe.');
-      }
-      final openShift = CashShift.fromSnapshot(shiftSnap);
-
-      final closed = CashShift(
-        id: openShift.id,
-        status: CashShiftStatus.closed,
-        businessDate: (businessDate != null && businessDate.trim().isNotEmpty)
-            ? businessDate.trim()
-            : openShift.businessDate,
-        openedBy: openShift.openedBy,
-        openedByName: openShift.openedByName,
-        openedAt: openShift.openedAt,
-        openingFloat: openShift.openingFloat,
-        periodStart: openShift.periodStart,
-        closedBy: actor.uid,
-        closedByName: actor.fullName,
-        closedAt: now,
-        expectedCash: expectedCash,
-        countedCash: countedCash,
-        cashDiscrepancy: cashDiscrepancy,
-        cashDiscrepancyReason: cashDiscrepancy != 0 ? cleanedCashReason : null,
-        expectedTransfer: expectedTransfer,
-        confirmedTransfer: confirmedTransfer,
-        transferDiscrepancy: transferDiscrepancy,
-        transferDiscrepancyReason:
-            transferDiscrepancy != 0 ? cleanedTransferReason : null,
-        preOpenReceived: totals.preOpen,
-        withdrawalAmount: withdrawal > 0 ? withdrawal : null,
-        remainingCash: remainingCash,
-        paymentsCount: totals.count,
-        note: (cleanedNote != null && cleanedNote.isNotEmpty)
-            ? cleanedNote
-            : openShift.note,
-      );
-      txn.set(shiftRef, closed.toMap());
-      txn.set(
-        _registerRef,
-        {
-          'isOpen': false,
-          'openShiftId': null,
-          'openedBy': null,
-          'openedByName': null,
-          'openedAt': null,
-          'openingFloat': null,
-          'periodStart': null,
-          'lastClosedAt': Timestamp.fromDate(AppClock.toInstant(now)),
-          'lastRemainingCash': remainingCash,
-        },
-        SetOptions(merge: true),
-      );
-      return closed;
-    });
+    final label = CashShift.businessDateLabel(day);
+    final count = CashDayCount(
+      businessDate: label,
+      countedCash: countedCash,
+      expectedCash: expected.expectedCash,
+      cashDiscrepancy: cashDiscrepancy,
+      cashDiscrepancyReason:
+          (cleanedCashReason?.isEmpty ?? true) ? null : cleanedCashReason,
+      confirmedTransfer: confirmedTransfer,
+      expectedTransfer: expected.expectedTransfer,
+      transferDiscrepancy: transferDiscrepancy,
+      transferDiscrepancyReason: (cleanedTransferReason?.isEmpty ?? true)
+          ? null
+          : cleanedTransferReason,
+      withdrawalAmount: withdrawal > 0 ? withdrawal : null,
+      remainingCash: countedCash - withdrawal,
+      note: (cleanedNote?.isEmpty ?? true) ? null : cleanedNote,
+      countedBy: actor.uid,
+      countedByName: actor.fullName,
+      countedAt: AppClock.now(),
+    );
+    await _daysCol.doc(label).set(count.toMap());
+    return count;
   }
-}
-
-/// Esperado calculado para mostrar en vivo mientras la caja está abierta.
-class CashShiftExpectation {
-  const CashShiftExpectation({
-    required this.expectedCash,
-    required this.expectedTransfer,
-    required this.preOpenReceived,
-    required this.paymentsCount,
-    this.otherCash = 0,
-    this.otherTransfer = 0,
-    this.openingFloat = 0,
-  });
-
-  /// Parte del esperado que viene de abonos a deudas o a ventas de otros
-  /// días (no de las ventas del día del turno).
-  final num otherCash;
-  final num otherTransfer;
-  final num openingFloat;
-
-  /// Incluye la base.
-  final num expectedCash;
-  final num expectedTransfer;
-  final num preOpenReceived;
-  final int paymentsCount;
 }
 
 final cashShiftRepositoryProvider = Provider<CashShiftRepository>((ref) {
   return CashShiftRepository(FirebaseFirestore.instance);
 });
 
-final cashRegisterProvider = StreamProvider.autoDispose<CashRegister>((ref) {
-  ref.watch(authStateProvider);
-  return ref.watch(cashShiftRepositoryProvider).watchRegister();
-});
-
-final cashRegisterConfigProvider =
-    StreamProvider.autoDispose<CashRegisterConfig>((ref) {
-  ref.watch(authStateProvider);
-  return ref.watch(cashShiftRepositoryProvider).watchConfig();
-});
-
-final openCashShiftProvider = StreamProvider.autoDispose<CashShift?>((ref) {
-  ref.watch(authStateProvider);
-  return ref.watch(cashShiftRepositoryProvider).watchOpenShift();
-});
-
+/// Turnos antiguos cerrados a mano, para el historial.
 final closedCashShiftsProvider =
     StreamProvider.autoDispose<List<CashShift>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(cashShiftRepositoryProvider).watchClosedShifts();
+});
+
+/// Conteo de un día (`YYYY-MM-DD`), en vivo.
+final cashDayCountProvider = StreamProvider.autoDispose
+    .family<CashDayCount?, String>((ref, businessDate) {
+  ref.watch(authStateProvider);
+  return ref.watch(cashShiftRepositoryProvider).watchCount(businessDate);
 });

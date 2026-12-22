@@ -10,8 +10,12 @@ import '../../expenses/domain/expense.dart';
 import '../../material/domain/material_entry.dart';
 import '../../sales/domain/payment.dart';
 import '../../sales/domain/sale.dart';
+import '../domain/cash_day_count.dart';
 import '../domain/cash_shift.dart';
+import '../domain/day_history.dart';
 import '../domain/day_summary.dart';
+import '../../auth/data/auth_repository.dart';
+import 'cash_shift_repository.dart';
 import 'day_summary_pdf.dart';
 
 /// Arma el resumen del día de un cierre y su informe en PDF.
@@ -94,11 +98,7 @@ class CashSummaryService {
     };
     await Future.wait([
       for (final id in missing)
-        _firestore
-            .collection(FirestorePaths.sales)
-            .doc(id)
-            .get()
-            .then((snap) {
+        _firestore.collection(FirestorePaths.sales).doc(id).get().then((snap) {
           if (snap.exists) otherSales[id] = Sale.fromSnapshot(snap);
         }).catchError((_) {}),
     ]);
@@ -114,9 +114,8 @@ class CashSummaryService {
       costs = <String, num>{};
     } else {
       try {
-        final snap = await _firestore
-            .collection(FirestorePaths.materialCosts)
-            .get();
+        final snap =
+            await _firestore.collection(FirestorePaths.materialCosts).get();
         costs = {
           for (final d in snap.docs)
             if (ingresoIds.contains(d.id))
@@ -146,10 +145,108 @@ class CashSummaryService {
     return DaySummaryPdf.build(summary, generatedAt: AppClock.now());
   }
 
-  static String filenameFor(CashShift shift) =>
-      'Cierre_de_caja_${shift.businessDate}.pdf';
+  /// El día [day] como informe: sin abrir ni cerrar nada, con lo registrado
+  /// hasta ahora (hasta el final del día, si ya pasó) y el conteo si lo hay.
+  Future<CashShift> shiftForDay(DateTime day) async {
+    final label = CashShift.businessDateLabel(day);
+    CashDayCount? count;
+    try {
+      final snap =
+          await _firestore.collection(FirestorePaths.cashDays).doc(label).get();
+      if (snap.exists && snap.data() != null) {
+        count = CashDayCount.fromSnapshot(snap);
+      }
+    } catch (_) {
+      count = null;
+    }
+    final now = AppClock.now();
+    final end = endOfDay(day);
+    return CashShift.forDay(
+      day,
+      until: end.isAfter(now) ? now : end,
+      count: count,
+    );
+  }
+
+  /// Historial de los últimos [days] días: lo cobrado y lo que salió de cada
+  /// uno, el conteo si lo hubo y los turnos antiguos cerrados a mano.
+  Future<List<DayHistoryEntry>> loadHistory({
+    required List<CashShift> legacyShifts,
+    int days = 60,
+  }) async {
+    final today = AppClock.now();
+    final from = startOfDay(today.subtract(Duration(days: days)));
+    final fromLabel = CashShift.businessDateLabel(from);
+    final toLabel = CashShift.businessDateLabel(today);
+
+    final paymentsSnap = await _firestore
+        .collectionGroup('payments')
+        .where('registeredAt', isGreaterThanOrEqualTo: _ts(from))
+        .where('registeredAt', isLessThanOrEqualTo: _ts(endOfDay(today)))
+        .get();
+    final receipts = [
+      for (final d in paymentsSnap.docs)
+        (
+          at: SalePayment.fromSnapshot(d).registeredAt,
+          amount: SalePayment.fromSnapshot(d).amount,
+        ),
+    ];
+
+    var outflows = <({DateTime at, num amount})>[];
+    try {
+      final snap = await _firestore
+          .collection(FirestorePaths.expenses)
+          .where('date', isGreaterThanOrEqualTo: _ts(from))
+          .where('date', isLessThanOrEqualTo: _ts(endOfDay(today)))
+          .get();
+      outflows = [
+        for (final d in snap.docs)
+          (
+            at: Expense.fromSnapshot(d).date,
+            amount: Expense.fromSnapshot(d).amount,
+          ),
+      ];
+    } catch (_) {
+      outflows = [];
+    }
+
+    var counts = <CashDayCount>[];
+    try {
+      final snap = await _firestore
+          .collection(FirestorePaths.cashDays)
+          .where(FieldPath.documentId, isGreaterThanOrEqualTo: fromLabel)
+          .where(FieldPath.documentId, isLessThanOrEqualTo: toLabel)
+          .get();
+      counts = snap.docs.map(CashDayCount.fromSnapshot).toList();
+    } catch (_) {
+      counts = [];
+    }
+
+    return DayHistory.build(
+      today: today,
+      receipts: receipts,
+      outflows: outflows,
+      counts: counts,
+      legacyShifts: legacyShifts,
+    );
+  }
+
+  static String filenameFor(CashShift shift) => shift.isDay
+      ? 'Informe_de_caja_${shift.businessDate}.pdf'
+      : 'Cierre_de_caja_${shift.businessDate}.pdf';
 }
 
 final cashSummaryServiceProvider = Provider<CashSummaryService>((ref) {
   return CashSummaryService(FirebaseFirestore.instance);
+});
+
+/// Historial de caja por días. Se vuelve a pedir al invalidarlo (al abrir la
+/// pestaña o al registrar un conteo).
+final dayHistoryProvider =
+    FutureProvider.autoDispose<List<DayHistoryEntry>>((ref) async {
+  ref.watch(authStateProvider);
+  final legacy = await ref.watch(closedCashShiftsProvider.future);
+  return ref
+      .watch(cashSummaryServiceProvider)
+      .loadHistory(legacyShifts: legacy);
 });

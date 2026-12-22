@@ -7,6 +7,15 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## Sin publicar
+
+### Cierre de caja automático
+- **Sin abrir ni cerrar la caja:** cada día es un informe que se arma solo con lo cobrado, gastado y pagado ese día (hora de Colombia). A la medianoche empieza otro día en cero, así que un cierre olvidado ya no arrastra el día anterior a "Hoy".
+- **Hoy siempre es el día en curso:** muestra lo registrado hasta este momento y se actualiza con cada venta, gasto o pago. Se puede consultar el informe y descargarlo en PDF a cualquier hora.
+- **Contar la caja es opcional:** botón "Contar la caja" (cualquier hora, también de días anteriores desde su informe). Guarda efectivo contado, diferencia, razón y retiro. La base de cada día es cero.
+- **Historial por días:** cada día anterior con movimiento aparece con lo cobrado y las salidas, y queda "Sin conteo de caja" (pendiente) si nadie contó. Filtros: Todos, Sin conteo, Con diferencias, Cuadran. Los cierres antiguos siguen visibles.
+- Reglas de Firestore: nueva colección `cash_days` (hay que desplegar `firestore:rules`).
+
 ## [1.15.0+31] — 2026-12-21
 
 ### Utilidad más simple

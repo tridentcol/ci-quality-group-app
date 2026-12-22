@@ -44,6 +44,11 @@ class FirestorePaths {
   // Ledger append-only de turnos de caja (un doc por turno). Ver `CashShift`.
   static const cashShifts = 'cash_shifts';
 
+  /// Conteo opcional de caja de un día (`cash_days/{YYYY-MM-DD}`). Ver
+  /// `CashDayCount`. Los turnos abiertos y cerrados a mano (`cash_shifts`)
+  /// ya no se crean; los antiguos se siguen mostrando en el historial.
+  static const cashDays = 'cash_days';
+
   // Notificaciones in-app (campana del AppBar). Colección plana con
   // targets por uid y/o rol — ver `AppNotification`.
   static const notifications = 'notifications';

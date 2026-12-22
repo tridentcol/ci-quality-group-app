@@ -238,7 +238,7 @@ usuario puede tener varios módulos. `admin` es la única bandera real
 |-------------|---------------------------------------------|--------------------------------------------|
 | `sales`     | `/sales/*`                                  | r/w `sales` (edita lo suyo en 24 h)        |
 | `cashier`   | `/cashier/*`                                | procesar ventas y abonos                   |
-| `cashClose` | pestaña "Cierre" de `/cashier` (o `/cashier/cierre` si no tiene caja) | abrir/cerrar caja; descarga el informe en PDF; lee ventas, abonos, gastos y material |
+| `cashClose` | pestaña "Cierre" de `/cashier` (o `/cashier/cierre` si no tiene caja) | informe automático por día (sin abrir/cerrar caja); conteo opcional en `cash_days`; descarga el informe en PDF; lee ventas, abonos, gastos y material |
 | `expenses`  | `/expenses/*` (pestañas Gastos y Pagos)     | r/w `expenses` (`kind`: gasto o pago)      |
 | `hours`     | `/hours/*` (incluye turnos), `/hours/shifts` | r/w `hours_entries`, `work_shifts`; en `workers` solo `shiftId` |
 | `material`  | `/material/*`                               | r/w `material_entries`                     |

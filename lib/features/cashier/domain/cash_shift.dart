@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/utils/clock.dart';
+import '../../../core/utils/dates.dart';
+import 'cash_day_count.dart';
 
 /// Estado del turno en el ledger `cash_shifts/{shiftId}`.
 enum CashShiftStatus {
@@ -55,6 +57,9 @@ class CashShift {
     this.remainingCash,
     this.paymentsCount,
     this.note,
+    this.isDay = false,
+    this.countedAt,
+    this.countedByName,
   });
 
   final String id;
@@ -125,6 +130,56 @@ class CashShift {
 
   final String? note;
 
+  /// `true` cuando es el informe automático de un día calendario (no un turno
+  /// abierto y cerrado a mano): no tiene apertura ni cierre, y el conteo de
+  /// efectivo es opcional.
+  final bool isDay;
+
+  /// Cuándo y quién contó, si el día tiene conteo. En los turnos antiguos
+  /// coincide con el cierre.
+  final DateTime? countedAt;
+  final String? countedByName;
+
+  /// Informe de un día calendario. Va de las 12:00 a. m. a [until] (ahora, si
+  /// es hoy; el final del día, si es uno pasado), con la base en cero. Si ese
+  /// día se contó el efectivo, trae el conteo.
+  factory CashShift.forDay(
+    DateTime day, {
+    required DateTime until,
+    CashDayCount? count,
+  }) {
+    final start = startOfDay(day);
+    return CashShift(
+      id: businessDateLabel(day),
+      status: CashShiftStatus.closed,
+      businessDate: businessDateLabel(day),
+      openedBy: '',
+      openedByName: '',
+      openedAt: start,
+      openingFloat: 0,
+      // Exclusivo: el abono de las 12:00:00.000 a. m. también cuenta.
+      periodStart: start.subtract(const Duration(milliseconds: 1)),
+      closedAt: until,
+      isDay: true,
+      countedAt: count?.countedAt,
+      countedByName: count?.countedByName,
+      expectedCash: count?.expectedCash,
+      countedCash: count?.countedCash,
+      cashDiscrepancy: count?.cashDiscrepancy,
+      cashDiscrepancyReason: count?.cashDiscrepancyReason,
+      expectedTransfer: count?.expectedTransfer,
+      confirmedTransfer: count?.confirmedTransfer,
+      transferDiscrepancy: count?.transferDiscrepancy,
+      transferDiscrepancyReason: count?.transferDiscrepancyReason,
+      withdrawalAmount: count?.withdrawalAmount,
+      remainingCash: count?.remainingCash,
+      note: count?.note,
+    );
+  }
+
+  /// Un día sin conteo de efectivo (los turnos antiguos siempre lo tienen).
+  bool get hasCount => !isDay || countedCash != null;
+
   /// `YYYY-MM-DD` para usar como [businessDate] y orden estable.
   static String businessDateLabel(DateTime d) {
     final mm = d.month.toString().padLeft(2, '0');
@@ -183,9 +238,9 @@ class CashShift {
       openedByName: data['openedByName'] as String? ?? '',
       openedAt: _readDate(data['openedAt']) ?? AppClock.now(),
       openingFloat: (data['openingFloat'] as num?) ?? 0,
-      periodStart:
-          _readDate(data['periodStart']) ?? _readDate(data['openedAt']) ??
-              AppClock.now(),
+      periodStart: _readDate(data['periodStart']) ??
+          _readDate(data['openedAt']) ??
+          AppClock.now(),
       closedBy: data['closedBy'] as String?,
       closedByName: data['closedByName'] as String?,
       closedAt: _readDate(data['closedAt']),

@@ -2,22 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/constants/roles.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
+import '../../auth/data/auth_repository.dart';
 import '../data/cash_summary_service.dart';
 import '../domain/cash_shift.dart';
 import '../domain/day_summary.dart';
+import 'cash_count_sheet.dart';
 
 /// Detalle de un cierre: el resultado del día, lo vendido con pago, el dinero
 /// de ventas de otros días (aparte), el cuadre, gastos, compras y material, y
 /// la actividad completa con quién y a qué hora. Desde aquí se descarga el
 /// informe en PDF.
 class CashCloseDetailScreen extends ConsumerStatefulWidget {
-  const CashCloseDetailScreen({super.key, required this.shift});
+  const CashCloseDetailScreen({super.key, required CashShift this.shift})
+      : day = null;
 
-  final CashShift shift;
+  /// Informe de un día calendario, armado al abrir con lo registrado hasta
+  /// ahora (o hasta el final de ese día, si ya pasó).
+  const CashCloseDetailScreen.forDay(DateTime this.day, {super.key})
+      : shift = null;
+
+  final CashShift? shift;
+  final DateTime? day;
 
   @override
   ConsumerState<CashCloseDetailScreen> createState() =>
@@ -26,27 +36,47 @@ class CashCloseDetailScreen extends ConsumerStatefulWidget {
 
 class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
   late Future<DaySummary> _summary;
+  CashShift? _shift;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _summary = ref.read(cashSummaryServiceProvider).build(widget.shift);
+    _load();
+  }
+
+  void _load() {
+    final service = ref.read(cashSummaryServiceProvider);
+    _summary = () async {
+      final shift = widget.shift ?? await service.shiftForDay(widget.day!);
+      _shift = shift;
+      return service.build(shift);
+    }();
+  }
+
+  Future<void> _count() async {
+    final saved = await registerCashCount(context, ref, widget.day!);
+    if (saved && mounted) {
+      ref.invalidate(dayHistoryProvider);
+      setState(_load);
+    }
   }
 
   Future<void> _download() async {
-    final shift = widget.shift;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      final bytes = await ref.read(cashSummaryServiceProvider).buildPdf(shift);
+      final service = ref.read(cashSummaryServiceProvider);
+      final shift =
+          _shift ?? widget.shift ?? await service.shiftForDay(widget.day!);
+      final bytes = await service.buildPdf(shift);
       if (!mounted) return;
       await XlsxExportService.deliverPdf(
         context: context,
         bytes: bytes,
         filename: CashSummaryService.filenameFor(shift),
-        subject: 'Cierre de caja ${shift.businessDate} — CI Quality Group',
-        message: 'Informe del cierre de caja del ${shift.businessDate}.',
+        subject: 'Informe de caja ${shift.businessDate} — CI Quality Group',
+        message: 'Informe de caja del ${shift.businessDate}.',
       );
     } catch (e) {
       messenger.showSnackBar(
@@ -61,12 +91,21 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shift = widget.shift;
-    final day = DateTime.tryParse(shift.businessDate);
+    final day =
+        widget.day ?? DateTime.tryParse(widget.shift?.businessDate ?? '');
+    final canCount = widget.day != null &&
+        ref.watch(
+          currentProfileProvider.select(
+            (p) =>
+                p.valueOrNull?.can(AppModule.cashClose, Access.operate) ??
+                false,
+          ),
+        );
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Cierre del ${day == null ? shift.businessDate : formatDate(day)}',
+          '${widget.shift?.isDay ?? true ? 'Caja' : 'Cierre'} del '
+          '${day == null ? widget.shift!.businessDate : formatDate(day)}',
         ),
         actions: [
           IconButton(
@@ -92,7 +131,12 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
               ),
             );
           }
-          return _Body(summary: snap.data!, busy: _busy, onDownload: _download);
+          return _Body(
+            summary: snap.data!,
+            busy: _busy,
+            onDownload: _download,
+            onCount: canCount ? _count : null,
+          );
         },
       ),
     );
@@ -104,17 +148,29 @@ class _Body extends StatelessWidget {
     required this.summary,
     required this.busy,
     required this.onDownload,
+    this.onCount,
   });
 
   final DaySummary summary;
   final bool busy;
   final VoidCallback onDownload;
+  final VoidCallback? onCount;
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
     final overview = <Widget>[
       _Header(summary: s),
+      if (onCount != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: onCount,
+          icon: const Icon(Icons.calculate_outlined),
+          label: Text(
+            s.shift.hasCount ? 'Volver a contar la caja' : 'Contar la caja',
+          ),
+        ),
+      ],
       const SizedBox(height: 12),
       _ResultCard(summary: s),
       const SizedBox(height: 12),
@@ -283,6 +339,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final shift = summary.shift;
+    if (shift.isDay) return _DayHeader(summary: summary);
     final balances = shift.balances;
     final color = balances ? const Color(0xFF2E7D32) : theme.colorScheme.error;
     final closedAt = shift.closedAt;
@@ -320,6 +377,74 @@ class _Header extends StatelessWidget {
                         balances
                             ? 'La caja cuadra'
                             : 'La caja tiene diferencias',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Encabezado del informe de un día: hasta cuándo llega lo registrado y si se
+/// contó la caja.
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.summary});
+  final DaySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final shift = summary.shift;
+    final until = shift.closedAt;
+    final counted = shift.hasCount && shift.countedAt != null;
+    final balances = shift.balances;
+    final color = !counted
+        ? theme.colorScheme.primary
+        : balances
+            ? const Color(0xFF2E7D32)
+            : theme.colorScheme.error;
+    final status = !counted
+        ? 'Sin conteo de caja (es opcional)'
+        : '${balances ? 'La caja cuadra' : 'La caja tiene diferencias'} · '
+            'contó ${shift.countedByName ?? '—'} ${formatDateTime(shift.countedAt!)}';
+    final upTo = until == null
+        ? ''
+        : 'Con lo registrado hasta ${formatDateTime(until)}';
+    return Semantics(
+      container: true,
+      label: '$upTo. $status.',
+      child: ExcludeSemantics(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(
+                  !counted
+                      ? Icons.access_time
+                      : balances
+                          ? Icons.check_circle_outline
+                          : Icons.error_outline,
+                  color: color,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (upTo.isNotEmpty)
+                        Text(upTo, style: theme.textTheme.bodyMedium),
+                      Text(
+                        status,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: color,
                           fontWeight: FontWeight.w600,
@@ -682,14 +807,18 @@ class _CashBlock extends StatelessWidget {
 
     final cashDiff = shift.cashDiscrepancy ?? 0;
     final trDiff = shift.transferDiscrepancy ?? 0;
+    final counted = shift.hasCount;
     return _Block(
-      title: 'Cuadre de caja',
-      summary: cashDiff == 0 && trDiff == 0
-          ? 'Todo cuadra'
-          : [
-              if (cashDiff != 0) 'Efectivo ${diff(cashDiff).toLowerCase()}',
-              if (trDiff != 0) 'Transferencias ${diff(trDiff).toLowerCase()}',
-            ].join(' · '),
+      title: counted ? 'Cuadre de caja' : 'Caja',
+      summary: !counted
+          ? 'Sin conteo'
+          : cashDiff == 0 && trDiff == 0
+              ? 'Todo cuadra'
+              : [
+                  if (cashDiff != 0) 'Efectivo ${diff(cashDiff).toLowerCase()}',
+                  if (trDiff != 0)
+                    'Transferencias ${diff(trDiff).toLowerCase()}',
+                ].join(' · '),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -730,37 +859,42 @@ class _CashBlock extends StatelessWidget {
             trailing: formatCop(b.transfer),
             spoken: 'Transferencias a ${b.name}: ${formatCop(b.transfer)}.',
           ),
-        const Divider(height: 1),
-        _Row(
-          title: 'Efectivo (base ${formatCop(shift.openingFloat)})',
-          subtitle: 'Esperado ${formatCop(shift.expectedCash ?? 0)} · contado '
-              '${formatCop(shift.countedCash ?? 0)}',
-          trailing: diff(shift.cashDiscrepancy),
-          spoken: 'Efectivo: esperado ${formatCop(shift.expectedCash ?? 0)}, '
-              'contado ${formatCop(shift.countedCash ?? 0)}, '
-              '${diff(shift.cashDiscrepancy)}.',
-        ),
-        _Row(
-          title: 'Transferencias',
-          subtitle: 'Esperado ${formatCop(shift.expectedTransfer ?? 0)} · '
-              'confirmado ${formatCop(shift.confirmedTransfer ?? 0)}',
-          trailing: diff(shift.transferDiscrepancy),
-          spoken: 'Transferencias: esperado '
-              '${formatCop(shift.expectedTransfer ?? 0)}, confirmado '
-              '${formatCop(shift.confirmedTransfer ?? 0)}, '
-              '${diff(shift.transferDiscrepancy)}.',
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
-          child: Text(
-            'Retiro ${formatCop(shift.withdrawalAmount ?? 0)} · quedó en caja '
-            '${formatCop(shift.remainingCash ?? 0)}'
-            '${(shift.cashDiscrepancyReason ?? '').trim().isEmpty ? '' : '\nEfectivo: ${shift.cashDiscrepancyReason!.trim()}'}'
-            '${(shift.transferDiscrepancyReason ?? '').trim().isEmpty ? '' : '\nTransferencias: ${shift.transferDiscrepancyReason!.trim()}'}'
-            '${(shift.note ?? '').trim().isEmpty ? '' : '\nNota: ${shift.note!.trim()}'}',
-            style: Theme.of(context).textTheme.bodySmall,
+        if (counted) ...[
+          const Divider(height: 1),
+          _Row(
+            title: shift.isDay
+                ? 'Efectivo'
+                : 'Efectivo (base ${formatCop(shift.openingFloat)})',
+            subtitle:
+                'Esperado ${formatCop(shift.expectedCash ?? 0)} · contado '
+                '${formatCop(shift.countedCash ?? 0)}',
+            trailing: diff(shift.cashDiscrepancy),
+            spoken: 'Efectivo: esperado ${formatCop(shift.expectedCash ?? 0)}, '
+                'contado ${formatCop(shift.countedCash ?? 0)}, '
+                '${diff(shift.cashDiscrepancy)}.',
           ),
-        ),
+          _Row(
+            title: 'Transferencias',
+            subtitle: 'Esperado ${formatCop(shift.expectedTransfer ?? 0)} · '
+                'confirmado ${formatCop(shift.confirmedTransfer ?? 0)}',
+            trailing: diff(shift.transferDiscrepancy),
+            spoken: 'Transferencias: esperado '
+                '${formatCop(shift.expectedTransfer ?? 0)}, confirmado '
+                '${formatCop(shift.confirmedTransfer ?? 0)}, '
+                '${diff(shift.transferDiscrepancy)}.',
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+            child: Text(
+              'Retiro ${formatCop(shift.withdrawalAmount ?? 0)} · quedó en caja '
+              '${formatCop(shift.remainingCash ?? 0)}'
+              '${(shift.cashDiscrepancyReason ?? '').trim().isEmpty ? '' : '\nEfectivo: ${shift.cashDiscrepancyReason!.trim()}'}'
+              '${(shift.transferDiscrepancyReason ?? '').trim().isEmpty ? '' : '\nTransferencias: ${shift.transferDiscrepancyReason!.trim()}'}'
+              '${(shift.note ?? '').trim().isEmpty ? '' : '\nNota: ${shift.note!.trim()}'}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
       ],
     );
   }

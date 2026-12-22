@@ -320,6 +320,29 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Cierre de caja automático (conteo opcional por día) ----------
+    // El día no se abre ni se cierra: su informe se arma con lo registrado.
+    // `cash_days/{YYYY-MM-DD}` solo guarda el conteo opcional de efectivo de
+    // ese día; se puede volver a contar (queda el último), por eso hay update.
+    // Los turnos antiguos de `cash_shifts` quedan como historial de lectura.
+    match /cash_days/{day} {
+      function validCount() {
+        let d = request.resource.data;
+        return d.countedCash is number && d.countedCash >= 0
+            && d.expectedCash is number
+            && d.confirmedTransfer is number && d.confirmedTransfer >= 0
+            && d.expectedTransfer is number
+            && d.businessDate == day
+            && d.countedBy == request.auth.uid
+            && (!('withdrawalAmount' in d)
+                || (d.withdrawalAmount is number && d.withdrawalAmount >= 0
+                    && d.withdrawalAmount <= d.countedCash));
+      }
+      allow read: if isAdmin() || can('cashClose', 1);
+      allow create, update: if (isAdmin() || can('cashClose', 2)) && validCount();
+      allow delete: if isAdmin();
+    }
+
     // ---------- Notifications (bell in-app) ----------
     // Colección plana de notifs con target por uid y/o por rol. Firestore
     // no permite OR en `where`, así que cada cliente hace dos queries
