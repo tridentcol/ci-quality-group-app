@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Sin publicar]
+## [1.13.0+29] — 2026-12-21
 
 ### Pulido de diseño en celular (tanda 1)
 - **Deudas:** tarjeta arriba con el total por cobrar y lo vencido.
