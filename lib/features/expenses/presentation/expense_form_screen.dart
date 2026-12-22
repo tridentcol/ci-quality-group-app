@@ -333,10 +333,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 TextFormField(
                   controller: _fundingCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'De dónde sale la plata (opcional)',
+                    labelText: 'De dónde sale la plata *',
                     hintText: 'Ej. Caja de la bodega, cuenta de Carlos',
                   ),
                   textCapitalization: TextCapitalization.sentences,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Indica de dónde sale la plata.'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

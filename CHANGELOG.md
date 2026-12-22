@@ -7,6 +7,10 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## Sin publicar
+
+- **Gastos y pagos:** "De dónde sale la plata" ahora es obligatorio, para la trazabilidad; la nota sigue siendo opcional.
+
 ## [1.16.0+32] — 2026-12-22
 
 ### Cierre de caja automático
