@@ -10,7 +10,7 @@ import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/notifications_bell.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/account_menu_button.dart';
-import '../../../core/utils/dates.dart';
+import '../../../shared/widgets/range_filter_bar.dart';
 import '../../../shared/widgets/search_filter_header.dart';
 import '../data/material_entries_repository.dart';
 import '../domain/material_filters.dart';
@@ -89,7 +89,13 @@ class MaterialSearchView extends ConsumerStatefulWidget {
 }
 
 class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
-  MaterialFilters _filters = const MaterialFilters();
+  /// Arranca en hoy; el resto de fechas se elige desde los filtros.
+  MaterialFilters _filters = MaterialFilters(range: todayRange());
+
+  bool get _rangeIsToday =>
+      _filters.range != null &&
+      matchedRangePreset(_filters.range!.start, _filters.range!.end) ==
+          RangePreset.today;
 
   List<ActiveFilter> _activeChips() {
     final f = _filters;
@@ -115,10 +121,12 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
           label: f.counterparty!,
           onRemove: () => set(f.copyWith(clearCounterparty: true)),
         ),
-      if (f.range != null)
+      if (!_rangeIsToday)
         ActiveFilter(
-          label: '${formatDate(f.range!.start)} – ${formatDate(f.range!.end)}',
-          onRemove: () => set(f.copyWith(clearRange: true)),
+          label: f.range == null
+              ? 'Todas las fechas'
+              : rangeLabel(f.range!.start, f.range!.end),
+          onRemove: () => set(f.copyWith(range: todayRange())),
         ),
     ];
   }
@@ -134,8 +142,6 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
         onRetry: () => ref.invalidate(materialHistoryProvider),
       ),
       data: (all) {
-        final withoutMovement = _filters.copyWith(movement: MovementFilter.all);
-        final base = all.where(withoutMovement.matches).toList();
         final results = all.where(_filters.matches).toList()
           ..sort((a, b) => b.date.compareTo(a.date));
         final inQty =
@@ -153,7 +159,7 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
                   onQueryChanged: (q) => setState(
                     () => _filters = _filters.copyWith(query: q),
                   ),
-                  activeCount: _filters.activeCount,
+                  activeCount: _filters.activeCount - (_rangeIsToday ? 1 : 0),
                   active: _activeChips(),
                   onOpenFilters: () async {
                     final r = await showMaterialFilterSheet(
@@ -163,35 +169,14 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
                     );
                     if (r != null) setState(() => _filters = r);
                   },
-                  onClearAll: () =>
-                      setState(() => _filters = const MaterialFilters()),
-                  summary: '${results.length} movimiento'
+                  onClearAll: () => setState(
+                    () => _filters = MaterialFilters(range: todayRange()),
+                  ),
+                  summary: '${_filters.range == null ? '' : '${rangeLabel(_filters.range!.start, _filters.range!.end)} · '}'
+                      '${results.length} movimiento'
                       '${results.length == 1 ? '' : 's'} · '
                       '$inQty ingreso${inQty == 1 ? '' : 's'}, '
                       '$outQty salida${outQty == 1 ? '' : 's'}',
-                  quick: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final m in MovementFilter.values)
-                        Semantics(
-                          button: true,
-                          selected: _filters.movement == m,
-                          label: '${m.label}, ${m.count(base)} movimientos',
-                          excludeSemantics: true,
-                          onTap: () => setState(
-                            () => _filters = _filters.copyWith(movement: m),
-                          ),
-                          child: ChoiceChip(
-                            label: Text('${m.label} (${m.count(base)})'),
-                            selected: _filters.movement == m,
-                            onSelected: (_) => setState(
-                              () => _filters = _filters.copyWith(movement: m),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
               ),
               if (results.isEmpty)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../sales/presentation/sale_detail_screen.dart' show SalePhotosCard;
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -112,6 +113,14 @@ class _Body extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _DetailsCard(sale: sale),
         ),
+        // Las mismas fotos que se ven en el detalle de ventas.
+        if (sale.photoUrls.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SalePhotosCard(urls: sale.photoUrls),
+          ),
+        ],
       ],
     );
   }

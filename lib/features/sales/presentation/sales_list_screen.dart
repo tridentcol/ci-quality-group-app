@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/clock.dart';
-import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/range_filter_bar.dart';
+import '../../../shared/widgets/range_filter_bar.dart' show todayRange;
 import '../../../shared/widgets/skeleton.dart';
 import '../../admin/presentation/admin_shell.dart';
 import '../../cashier/data/cashier_repository.dart';
@@ -35,9 +33,9 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
   @override
   void initState() {
     super.initState();
-    final now = AppClock.now();
-    _start = startOfMonth(now);
-    _end = endOfMonth(now);
+    final today = todayRange();
+    _start = today.start;
+    _end = today.end;
   }
 
   Future<void> _export(List<Sale> sales) async {
@@ -111,35 +109,24 @@ class _SalesListScreenState extends ConsumerState<SalesListScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Nueva venta'),
       ),
-      body: Column(
-        children: [
-          RangeFilterBar(
-            start: _start,
-            end: _end,
-            onChanged: (r) => setState(() {
-              _start = r.start;
-              _end = r.end;
-            }),
-          ),
-          Expanded(
-            child: sales.when(
-              loading: () => const SkeletonList(),
-              error: (e, _) => AppErrorView(
-                error: e,
-                onRetry: () => ref.invalidate(salesByRangeProvider(range)),
-              ),
-              data: (data) => SalesSearchView(
-                // El rango cambia el universo de ventas: se reinicia el
-                // buscador para no arrastrar filtros de otro periodo.
-                key: ValueKey('$_start-$_end'),
-                sales: data,
-                showDateRange: false,
-                onRefresh: () async =>
-                    ref.invalidate(salesByRangeProvider(range)),
-              ),
-            ),
-          ),
-        ],
+      body: sales.when(
+        loading: () => const SkeletonList(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(salesByRangeProvider(range)),
+        ),
+        data: (data) => SalesSearchView(
+          // El rango cambia el universo de ventas: se reinicia el buscador
+          // para no arrastrar filtros de otro periodo.
+          key: ValueKey('$_start-$_end'),
+          sales: data,
+          range: DateTimeRange(start: _start, end: _end),
+          onRangeChanged: (r) => setState(() {
+            _start = r.start;
+            _end = r.end;
+          }),
+          onRefresh: () async => ref.invalidate(salesByRangeProvider(range)),
+        ),
       ),
     );
   }

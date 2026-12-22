@@ -1,29 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../shared/widgets/range_filter_bar.dart';
 import '../../../../shared/widgets/search_filter_header.dart';
 import '../../domain/expense.dart';
 import '../../domain/expense_filters.dart';
 
-/// Hoja con todos los filtros de gastos. Devuelve los filtros nuevos o null.
-Future<ExpenseFilters?> showExpenseFilterSheet(
+typedef ExpenseFilterResult = ({ExpenseFilters filters, DateTimeRange range});
+
+/// Hoja con todos los filtros de gastos, incluidas las fechas. Devuelve los
+/// filtros y el rango nuevos, o null si se cerró sin aplicar.
+Future<ExpenseFilterResult?> showExpenseFilterSheet(
   BuildContext context, {
   required ExpenseFilters initial,
   required List<Expense> expenses,
+  required DateTimeRange range,
+  String noun = 'gastos',
 }) {
-  return showModalBottomSheet<ExpenseFilters>(
+  return showModalBottomSheet<ExpenseFilterResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ExpenseFilterSheet(initial: initial, expenses: expenses),
+    builder: (_) => _ExpenseFilterSheet(
+      initial: initial,
+      expenses: expenses,
+      range: range,
+      noun: noun,
+    ),
   );
 }
 
 class _ExpenseFilterSheet extends StatefulWidget {
-  const _ExpenseFilterSheet({required this.initial, required this.expenses});
+  const _ExpenseFilterSheet({
+    required this.initial,
+    required this.expenses,
+    required this.range,
+    required this.noun,
+  });
 
   final ExpenseFilters initial;
   final List<Expense> expenses;
+  final DateTimeRange range;
+  final String noun;
 
   @override
   State<_ExpenseFilterSheet> createState() => _ExpenseFilterSheetState();
@@ -31,6 +49,7 @@ class _ExpenseFilterSheet extends StatefulWidget {
 
 class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
   late ExpenseFilters _f = widget.initial;
+  late DateTimeRange _range = widget.range;
   late final _minCtrl = TextEditingController(
     text: widget.initial.minAmount == null ? '' : '${widget.initial.minAmount}',
   );
@@ -56,25 +75,33 @@ class _ExpenseFilterSheetState extends State<_ExpenseFilterSheet> {
     final categories = _distinct(widget.expenses.map((e) => e.category));
     final payers = _distinct(widget.expenses.map((e) => e.paidBy));
     return FilterSheetScaffold(
-      title: 'Filtros de gastos',
+      title: 'Filtros de ${widget.noun}',
       onClear: () {
         _minCtrl.clear();
         _maxCtrl.clear();
-        setState(() => _f = ExpenseFilters(query: _f.query));
+        setState(() {
+          _f = ExpenseFilters(query: _f.query);
+          _range = todayRange();
+        });
       },
       onApply: () {
         final min = num.tryParse(_minCtrl.text.trim());
         final max = num.tryParse(_maxCtrl.text.trim());
-        Navigator.of(context).pop(
-          _f.copyWith(
+        Navigator.of(context).pop((
+          filters: _f.copyWith(
             minAmount: min,
             clearMinAmount: min == null,
             maxAmount: max,
             clearMaxAmount: max == null,
           ),
-        );
+          range: _range,
+        ),);
       },
       children: [
+        RangeSection(
+          range: _range,
+          onChanged: (r) => setState(() => _range = r),
+        ),
         const FilterSectionTitle('Foto del soporte'),
         SegmentedButton<PhotoFilter>(
           showSelectedIcon: false,

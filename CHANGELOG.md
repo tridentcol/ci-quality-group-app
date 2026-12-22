@@ -7,6 +7,16 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Sin publicar]
+
+### Filtros más simples: todo arranca en hoy
+- **Fechas:** Métricas, Ventas, Gastos y Pagos, Material y Utilidad abren filtrados por hoy. El rango (semana, mes, 30 días o fechas a mano) está en un botón compacto de una sola fila o dentro de los filtros, en vez de ocupar varios renglones.
+- **Sin filtros rápidos:** se quitaron "Todas, Pendientes, Entregadas, En caja" (Ventas), "Todos, Ingresos, Salidas" (Material) y "Sin foto" (Gastos). Todo eso está en el botón de filtros junto al buscador, que ahora tiene botón para cerrar.
+- **Métricas:** Gastos y Pagos ya son dos cifras más junto a las de arriba (cobrado, por cobrar, pérdidas…), no una tarjeta aparte.
+- **Material:** "Entró" y "Salió" son ahora el selector (la elegida se resalta), sin segundo interruptor igual al primero; cada unidad va en su propia línea en vez de encogerse.
+- **Utilidad:** si no hay costos cargados dice "Sin calcular" en lugar de un negativo engañoso, y separa las ventas con costo de las que no lo tienen.
+- **Caja:** las fotos de la venta se ven también en el detalle de cobro; se quitaron los contadores de las pestañas.
+
 ## [1.13.0+29] — 2026-12-21
 
 ### Pulido de diseño en celular (tanda 1)

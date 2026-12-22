@@ -309,3 +309,8 @@ la protagonista, abre directo en el buscador (`SearchFilterHeader`).
   pantalla: va dentro del scroll (`AdaptiveCardList(header: …)` o un `CustomScrollView`). Dos campos
   lado a lado usan `TwoFields`; los selectores de vista usan `ViewSwitcher`, que pasa a fichas
   cuando el texto es grande; las filas etiqueta/valor se apilan. Nada de texto fijo menor a 12 px.
+- **Fechas y filtros (regla de producto):** toda pantalla con fechas abre en **hoy**. El rango va en
+  `RangeFilterBar` (una fila, abre una hoja con atajos y botón de cerrar) o, en las listas con
+  buscador, dentro de la hoja de filtros (`RangeSection`) con un chip visible cuando no es hoy.
+  Nada de filtros rápidos (chips) bajo el buscador: viven en la hoja de filtros. Las hojas de filtros
+  llevan botón de cerrar (`FilterSheetScaffold`).

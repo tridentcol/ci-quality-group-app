@@ -7,7 +7,6 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/kpi_card.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
 import '../../material/data/material_entries_repository.dart';
 import '../../material/data/material_metrics.dart';
@@ -41,8 +40,8 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
   void initState() {
     super.initState();
     final now = AppClock.now();
-    _start = startOfMonth(now);
-    _end = endOfMonth(now);
+    _start = startOfDay(now);
+    _end = endOfDay(now);
   }
 
   @override
@@ -113,52 +112,46 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     children: [
-                      KpiRow(
-                        cards: [
-                          KpiCard(
+                      // Las dos tarjetas son el selector: la elegida se resalta y
+                      // abajo se ve su detalle. Sin segundo interruptor.
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final entro = _FlowCard(
                             label: 'Entró',
-                            value: _formatByUnit(ingresoMetrics.quantityByUnit),
-                            subtitle: '${ingresoMetrics.entryCount} registros',
                             icon: Icons.call_received_outlined,
                             color: ingresoColor,
+                            metrics: ingresoMetrics,
+                            selected: _view == _MaterialView.ingresos,
                             onTap: () => setState(
                               () => _view = _MaterialView.ingresos,
                             ),
-                          ),
-                          KpiCard(
+                          );
+                          final salio = _FlowCard(
                             label: 'Salió',
-                            value: _formatByUnit(salidaMetrics.quantityByUnit),
-                            subtitle: '${salidaMetrics.entryCount} registros',
                             icon: Icons.call_made_outlined,
                             color: salidaColor,
+                            metrics: salidaMetrics,
+                            selected: _view == _MaterialView.salidas,
                             onTap: () => setState(
                               () => _view = _MaterialView.salidas,
                             ),
-                          ),
-                        ],
+                          );
+                          if (c.maxWidth >= 600) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: entro),
+                                const SizedBox(width: 12),
+                                Expanded(child: salio),
+                              ],
+                            );
+                          }
+                          return Column(
+                            children: [entro, const SizedBox(height: 10), salio],
+                          );
+                        },
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ViewSwitcher<_MaterialView>(
-                          segments: const [
-                            ButtonSegment(
-                              value: _MaterialView.ingresos,
-                              label: Text('Ingresos'),
-                              icon: Icon(Icons.call_received_outlined),
-                            ),
-                            ButtonSegment(
-                              value: _MaterialView.salidas,
-                              label: Text('Salidas'),
-                              icon: Icon(Icons.call_made_outlined),
-                            ),
-                          ],
-                          selected: {_view},
-                          onSelectionChanged: (s) =>
-                              setState(() => _view = s.first),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
                       if (_view == _MaterialView.ingresos)
                         _MaterialSection(
                           title: 'Ingresos',
@@ -180,6 +173,108 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Total de un sentido del flujo (entró / salió). Cada unidad va en su propia
+/// línea con letra normal: nada de encoger el texto para que quepan varias.
+class _FlowCard extends StatelessWidget {
+  const _FlowCard({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.metrics,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final MaterialMetrics metrics;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final units = metrics.quantityByUnit.keys.toList()..sort();
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, ${_formatByUnit(metrics.quantityByUnit)}, '
+          '${metrics.entryCount} registros',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected ? color : theme.colorScheme.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        color: selected ? color.withValues(alpha: 0.08) : null,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 20, color: color),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      '${metrics.entryCount} '
+                      '${metrics.entryCount == 1 ? 'registro' : 'registros'}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (selected) ...[
+                      const SizedBox(width: 8),
+                      Icon(Icons.check_circle, size: 20, color: color),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (units.isEmpty)
+                  Text('Sin movimientos', style: theme.textTheme.bodyMedium)
+                else
+                  for (final u in units)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: formatQuantity(metrics.quantityByUnit[u]!),
+                              style: theme.textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            TextSpan(
+                              text: ' ${u.toLowerCase()}',
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

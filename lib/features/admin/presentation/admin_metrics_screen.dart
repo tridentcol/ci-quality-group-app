@@ -6,8 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/clock.dart';
-import '../../../core/utils/dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/kpi_card.dart';
@@ -43,20 +41,23 @@ class _AdminMetricsScreenState extends ConsumerState<AdminMetricsScreen> {
   @override
   void initState() {
     super.initState();
-    _resetRangeToCurrentMonth();
+    _resetRange();
   }
 
-  void _resetRangeToCurrentMonth() {
-    final now = AppClock.now();
-    _start = startOfMonth(now);
-    _end = endOfMonth(now);
+  /// Ventas arranca en hoy; Horas en el mes (la nómina se mira por mes).
+  void _resetRange() {
+    final r = _view == _MetricsView.sales
+        ? RangePreset.today.range()
+        : RangePreset.month.range();
+    _start = r.start;
+    _end = r.end;
   }
 
   void _switchView(_MetricsView v) {
     if (v == _view) return;
     setState(() {
       _view = v;
-      _resetRangeToCurrentMonth();
+      _resetRange();
     });
   }
 
@@ -184,8 +185,8 @@ class _SalesSection extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          const _ExpensesSummaryCard(),
+          const SizedBox(height: 12),
+          const _ExpensesKpiRow(),
         ],
       );
     }
@@ -239,6 +240,8 @@ class _SalesSection extends StatelessWidget {
             color: AppColors.danger,
           ),
         ],),
+        const SizedBox(height: 12),
+        const _ExpensesKpiRow(),
         // KPI de delegación caja: solo visible si hubo actividad en el
         // rango. Es un flujo excepcional — no queremos un card vacío
         // permanente en el dashboard cuando nadie usó la delegación.
@@ -280,8 +283,6 @@ class _SalesSection extends StatelessWidget {
         // Resumen de clientes (nuevos vs recurrentes). Tap → pantalla
         // detallada con KPIs, lista, filtros.
         _ClientsSummaryCard(rangeStart: rangeStart),
-        const SizedBox(height: 16),
-        const _ExpensesSummaryCard(),
         const SizedBox(height: 16),
         _DonutCard(
           title: 'Por método de pago',
@@ -1226,82 +1227,46 @@ class _MaterialsSummaryCard extends StatelessWidget {
   }
 }
 
-/// Total y cantidad de gastos de bodega del rango actual. Tap → lista
-/// de gastos.
-class _ExpensesSummaryCard extends ConsumerWidget {
-  const _ExpensesSummaryCard();
+/// Gastos y pagos del rango, como dos cifras más junto a las demás (cobrado,
+/// por cobrar, pérdidas…). Tap → lista de gastos o de pagos.
+class _ExpensesKpiRow extends ConsumerWidget {
+  const _ExpensesKpiRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final state = ref.watch(_expensesCardStateProvider);
+    final expenses = ref.watch(_expensesCardStateProvider).valueOrNull ??
+        const <Expense>[];
+    ({num total, int count}) of(ExpenseKind k) {
+      final list = expenses.where((e) => e.kind == k);
+      return (
+        total: list.fold<num>(0, (a, e) => a + e.amount),
+        count: list.length,
+      );
+    }
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/expenses'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: state.when(
-            loading: () => const Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-            error: (e, _) => Text(
-              'Error cargando gastos: $e',
-              style: theme.textTheme.bodySmall,
-            ),
-            data: (expenses) {
-              final total = expenses.fold<num>(0, (sum, e) => sum + e.amount);
-              num sumOf(ExpenseKind k) => expenses
-                  .where((e) => e.kind == k)
-                  .fold<num>(0, (sum, e) => sum + e.amount);
-              final gastos = sumOf(ExpenseKind.expense);
-              final pagos = sumOf(ExpenseKind.payment);
-              return Row(
-                children: [
-                  Icon(
-                    Icons.receipt_long_outlined,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Gastos y pagos del rango',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Gastos ${formatCop(gastos)} · Pagos ${formatCop(pagos)}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    formatCop(total),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right,
-                    color:
-                        theme.colorScheme.onSurface.withValues(alpha: 0.72),
-                  ),
-                ],
-              );
-            },
-          ),
+    final g = of(ExpenseKind.expense);
+    final p = of(ExpenseKind.payment);
+    String sub(int n, String one, String many) =>
+        '$n ${n == 1 ? one : many}';
+    return KpiRow(
+      cards: [
+        KpiCard(
+          label: 'Gastos',
+          value: formatCop(g.total),
+          subtitle: sub(g.count, 'gasto', 'gastos'),
+          icon: Icons.receipt_long_outlined,
+          color: AppColors.danger,
+          onTap: () => context.push('/expenses'),
         ),
-      ),
+        KpiCard(
+          label: 'Pagos',
+          value: formatCop(p.total),
+          subtitle: sub(p.count, 'pago', 'pagos'),
+          icon: Icons.request_quote_outlined,
+          color: AppColors.danger,
+          onTap: () => context.push('/expenses?kind=payment'),
+        ),
+      ],
     );
   }
 }

@@ -121,9 +121,6 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
     final debtsList = _buildDebtsList(processedList, canceledList);
     final closedList = _buildClosedList(processedList, canceledList);
 
-    final pendingBadge = pendingList.length;
-    final debtsBadge = _debtsBadgeCount(debtsList);
-
     return Scaffold(
       drawer: isAdmin ? adminDrawerOrNull(context, '/admin/cashier') : null,
       bottomNavigationBar: const ModuleBottomBar(current: AppModule.cashier),
@@ -159,8 +156,8 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
                     tabAlignment:
                         _tabsScroll(context) ? TabAlignment.start : null,
                     tabs: [
-                      _TabLabel(label: 'Pendientes', badge: pendingBadge),
-                      _TabLabel(label: 'Deudas', badge: debtsBadge),
+                      const _TabLabel(label: 'Pendientes'),
+                      const _TabLabel(label: 'Deudas'),
                       const _TabLabel(label: 'Cerradas'),
                       if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
                     ],
@@ -233,16 +230,6 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
     return merged.take(50).toList();
   }
 
-  /// Vencidos (creditDueDate < hoy) + sin plazo y antiguos > 30 días.
-  int _debtsBadgeCount(List<Sale> debts) {
-    final now = AppClock.now();
-    return debts.where((s) {
-      if (s.outstandingBalance <= 0) return false;
-      final due = s.creditDueDate;
-      if (due != null) return due.isBefore(now);
-      return now.difference(s.createdAt).inDays > 30;
-    }).length;
-  }
 }
 
 /// Estructura inmutable con el estado de filtrado actual. Vive en el
@@ -372,41 +359,11 @@ class _FilterBar extends StatelessWidget {
 }
 
 class _TabLabel extends StatelessWidget {
-  const _TabLabel({required this.label, this.badge});
+  const _TabLabel({required this.label});
   final String label;
-  final int? badge;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Tab(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label),
-          if (badge != null && badge! > 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              constraints: const BoxConstraints(minWidth: 20),
-              alignment: Alignment.center,
-              child: Text(
-                badge! > 99 ? '99+' : '$badge',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Tab(text: label);
 }
 
 enum _DebtsSort { oldestFirst, highestAmountFirst }

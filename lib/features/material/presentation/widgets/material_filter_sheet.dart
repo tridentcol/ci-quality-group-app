@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/utils/clock.dart';
-import '../../../../core/utils/dates.dart';
+import '../../../../shared/widgets/range_filter_bar.dart';
 import '../../../../shared/widgets/search_filter_header.dart';
 import '../../domain/material_entry.dart';
 import '../../domain/material_filters.dart';
@@ -39,28 +38,15 @@ class _MaterialFilterSheetState extends State<_MaterialFilterSheet> {
     return list;
   }
 
-  Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: AppClock.now().add(const Duration(days: 1)),
-      initialDateRange: _f.range,
-      helpText: 'Fechas del movimiento',
-      saveText: 'Aplicar',
-    );
-    if (picked != null) setState(() => _f = _f.copyWith(range: picked));
-  }
-
-  void _preset(DateTimeRange r) => setState(() => _f = _f.copyWith(range: r));
-
   @override
   Widget build(BuildContext context) {
-    final now = AppClock.now();
     final materials = _distinct(widget.entries.map((e) => e.material));
     final parties = _distinct(widget.entries.map((e) => e.counterpartyName));
     return FilterSheetScaffold(
       title: 'Filtros de material',
-      onClear: () => setState(() => _f = MaterialFilters(query: _f.query)),
+      onClear: () => setState(
+        () => _f = MaterialFilters(query: _f.query, range: todayRange()),
+      ),
       onApply: () => Navigator.of(context).pop(_f),
       children: [
         const FilterSectionTitle('Movimiento'),
@@ -121,50 +107,11 @@ class _MaterialFilterSheetState extends State<_MaterialFilterSheet> {
                 : _f.copyWith(counterparty: v),
           ),
         ),
-        const FilterSectionTitle('Fechas'),
-        Wrap(
-          spacing: 8,
-          children: [
-            ActionChip(
-              label: const Text('Hoy'),
-              onPressed: () => _preset(
-                DateTimeRange(start: startOfDay(now), end: endOfDay(now)),
-              ),
-            ),
-            ActionChip(
-              label: const Text('Esta semana'),
-              onPressed: () => _preset(
-                DateTimeRange(
-                  start: startOfDay(
-                    now.subtract(Duration(days: now.weekday - 1)),
-                  ),
-                  end: endOfDay(now),
-                ),
-              ),
-            ),
-            ActionChip(
-              label: const Text('Este mes'),
-              onPressed: () => _preset(
-                DateTimeRange(start: startOfMonth(now), end: endOfMonth(now)),
-              ),
-            ),
-          ],
+        RangeSection(
+          range: _f.range,
+          onChanged: (r) => setState(() => _f = _f.copyWith(range: r)),
+          onAll: () => setState(() => _f = _f.copyWith(clearRange: true)),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _pickRange,
-          icon: const Icon(Icons.date_range_outlined),
-          label: Text(
-            _f.range == null
-                ? 'Elegir fechas'
-                : '${formatDate(_f.range!.start)} – ${formatDate(_f.range!.end)}',
-          ),
-        ),
-        if (_f.range != null)
-          TextButton(
-            onPressed: () => setState(() => _f = _f.copyWith(clearRange: true)),
-            child: const Text('Quitar fechas'),
-          ),
         const SizedBox(height: 8),
       ],
     );

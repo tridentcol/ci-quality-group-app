@@ -46,8 +46,8 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
   void initState() {
     super.initState();
     final now = AppClock.now();
-    _start = startOfMonth(now);
-    _end = endOfMonth(now);
+    _start = startOfDay(now);
+    _end = endOfDay(now);
   }
 
   @override
@@ -92,15 +92,21 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
   Widget _content(ProfitReport r) {
     final theme = Theme.of(context);
     final positive = r.netProfit >= 0;
+    // Sin ningún costo cargado no hay utilidad que calcular: mostrar solo los
+    // gastos como un negativo enorme confunde, así que se dice lo que falta.
+    final noCosts = r.revenue > 0 && r.coverage == 0;
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         HeroBanner(
           title: 'Utilidad neta del rango',
-          primaryValue: formatCop(r.netProfit),
-          secondary: r.grossMargin == null
-              ? 'Sin ventas con costo cargado en el rango'
-              : 'Margen bruto ${_pct(r.grossMargin)}',
+          primaryValue: noCosts ? 'Sin calcular' : formatCop(r.netProfit),
+          secondary: noCosts
+              ? 'Falta cargar el costo de compra de las ventas'
+              : r.coverage < 1
+                  ? 'Parcial: solo cuentan las ventas con costo cargado '
+                      '(${_pct(r.coverage)})'
+                  : 'Margen bruto ${_pct(r.grossMargin)}',
           icon: positive ? Icons.trending_up : Icons.trending_down,
         ),
         if (r.revenue > 0 && r.coverage < 1)
@@ -118,14 +124,29 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _Line('Ventas procesadas', r.revenue),
-                  _Line('Costo de lo vendido', -r.cogs,
-                      hint: 'Cantidad vendida × costo promedio de compra',),
-                  if (r.uncoveredRevenue > 0)
-                    _Line('Ventas sin costo (no cuentan)', -r.uncoveredRevenue,
-                        muted: true,),
+                  _Line('Ventas procesadas', r.revenue, bold: true),
+                  if (r.uncoveredRevenue > 0) ...[
+                    _Line('   Con costo cargado', r.coveredRevenue),
+                    _Line(
+                      '   Sin costo cargado',
+                      r.uncoveredRevenue,
+                      hint: 'Quedan aparte: no se puede saber su ganancia '
+                          'hasta cargar el costo de compra.',
+                      color: AppColors.warning,
+                    ),
+                  ],
+                  _Line(
+                    'Costo de lo vendido',
+                    -r.cogs,
+                    hint: 'Cantidad vendida × costo promedio de compra',
+                  ),
                   const Divider(height: 20),
-                  _Line('Utilidad bruta', r.grossProfit, bold: true),
+                  _Line(
+                    'Utilidad bruta',
+                    r.grossProfit,
+                    bold: true,
+                    valueText: noCosts ? 'Sin calcular' : null,
+                  ),
                   _Line('Gastos de bodega', -r.expensesTotal),
                   _Line('Pagos', -r.paymentsTotal),
                   _Line('Pérdidas de cartera', -r.lossAmount),
@@ -134,7 +155,9 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
                     'Utilidad neta',
                     r.netProfit,
                     bold: true,
-                    color: positive ? AppColors.success : theme.colorScheme.error,
+                    valueText: noCosts ? 'Sin calcular' : null,
+                    color:
+                        positive ? AppColors.success : theme.colorScheme.error,
                   ),
                 ],
               ),
@@ -187,7 +210,8 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
           for (final c in r.byClient)
             _RowCard(
               title: c.name,
-              subtitle: '${c.salesCount} venta${c.salesCount == 1 ? '' : 's'} · '
+              subtitle:
+                  '${c.salesCount} venta${c.salesCount == 1 ? '' : 's'} · '
                   '${formatCop(c.revenue)}',
               trailingTop: formatCop(c.profit),
               trailingBottom: 'utilidad bruta',
@@ -280,15 +304,17 @@ class _Line extends StatelessWidget {
     this.label,
     this.value, {
     this.bold = false,
-    this.muted = false,
     this.hint,
     this.color,
+    this.valueText,
   });
 
   final String label;
   final num value;
+
+  /// Texto a mostrar en vez del monto (p. ej. "Sin calcular").
+  final String? valueText;
   final bool bold;
-  final bool muted;
   final String? hint;
   final Color? color;
 
@@ -297,8 +323,7 @@ class _Line extends StatelessWidget {
     final theme = Theme.of(context);
     final base = bold ? theme.textTheme.titleSmall : theme.textTheme.bodyMedium;
     final style = base?.copyWith(
-      color: color ??
-          (muted ? theme.colorScheme.onSurface.withValues(alpha: 0.72) : null),
+      color: color,
       fontWeight: bold ? FontWeight.w700 : null,
     );
     return Padding(
@@ -315,13 +340,14 @@ class _Line extends StatelessWidget {
                   Text(
                     hint!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.72),
                     ),
                   ),
               ],
             ),
           ),
-          Text(formatCop(value == 0 ? 0 : value), style: style),
+          Text(valueText ?? formatCop(value == 0 ? 0 : value), style: style),
         ],
       ),
     );
@@ -378,7 +404,8 @@ class _RowCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.72),
                         ),
                       ),
                     ],

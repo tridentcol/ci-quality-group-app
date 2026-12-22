@@ -215,7 +215,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: 'expenses',
-                builder: (_, __) => const ExpensesListScreen(),
+                builder: (_, state) => ExpensesListScreen(
+          initialKind: state.uri.queryParameters['kind'] == 'payment'
+              ? ExpenseKind.payment
+              : ExpenseKind.expense,
+        ),
               ),
               GoRoute(
                 path: 'sales',
@@ -417,7 +421,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       // que `/material`.
       GoRoute(
         path: '/expenses',
-        builder: (_, __) => const ExpensesListScreen(),
+        builder: (_, state) => ExpensesListScreen(
+          initialKind: state.uri.queryParameters['kind'] == 'payment'
+              ? ExpenseKind.payment
+              : ExpenseKind.expense,
+        ),
         routes: [
           GoRoute(
             path: 'new',

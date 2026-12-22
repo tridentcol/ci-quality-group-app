@@ -6,14 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../admin/presentation/admin_shell.dart';
 
-import '../../../core/utils/clock.dart';
-import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/hero_banner.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
 import '../../../shared/widgets/search_filter_header.dart';
 import '../../../shared/widgets/skeleton.dart';
@@ -29,7 +26,9 @@ import '../../../core/constants/roles.dart';
 /// Gastos de bodega del rango seleccionado (por defecto el mes natural).
 /// La ven admin, cajero y hours.
 class ExpensesListScreen extends ConsumerStatefulWidget {
-  const ExpensesListScreen({super.key});
+  const ExpensesListScreen({super.key, this.initialKind = ExpenseKind.expense});
+
+  final ExpenseKind initialKind;
 
   @override
   ConsumerState<ExpensesListScreen> createState() => _ExpensesListScreenState();
@@ -40,14 +39,14 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
   late DateTime _end;
   bool _exporting = false;
   ExpenseFilters _filters = const ExpenseFilters();
-  ExpenseKind _kind = ExpenseKind.expense;
+  late ExpenseKind _kind = widget.initialKind;
 
   @override
   void initState() {
     super.initState();
-    final now = AppClock.now();
-    _start = startOfMonth(now);
-    _end = endOfMonth(now);
+    final today = todayRange();
+    _start = today.start;
+    _end = today.end;
   }
 
   Future<void> _export(List<Expense> expenses) async {
@@ -92,7 +91,6 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
     final nouns = _kind.plural.toLowerCase();
     final expenses = all.where(_filters.matches).toList();
     final total = expenses.fold<num>(0, (sum, e) => sum + e.amount);
-    final withoutPhoto = all.where((e) => !e.hasPhoto).length;
 
     return Scaffold(
       drawer: isAdmin ? adminDrawerOrNull(context, '/admin/expenses') : null,
@@ -152,28 +150,27 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
                         ),
                       ),
                     ),
-                    HeroBanner(
-                      title: 'Total del rango',
-                      primaryValue: formatCop(total),
-                      secondary:
-                          '${expenses.length} ${expenses.length == 1 ? noun : nouns}',
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                    RangeFilterBar(
-                      start: _start,
-                      end: _end,
-                      onChanged: (r) => setState(() {
-                        _start = r.start;
-                        _end = r.end;
-                      }),
-                    ),
                     SearchFilterHeader(
                       hint: 'Buscar en $nouns…',
                       query: _filters.query,
                       onQueryChanged: (q) => setState(
-                          () => _filters = _filters.copyWith(query: q),),
-                      activeCount: _filters.activeCount,
+                        () => _filters = _filters.copyWith(query: q),
+                      ),
+                      activeCount: _filters.activeCount +
+                          (matchedRangePreset(_start, _end) != RangePreset.today
+                              ? 1
+                              : 0),
                       active: [
+                        if (matchedRangePreset(_start, _end) !=
+                            RangePreset.today)
+                          ActiveFilter(
+                            label: rangeLabel(_start, _end),
+                            onRemove: () => setState(() {
+                              final t = todayRange();
+                              _start = t.start;
+                              _end = t.end;
+                            }),
+                          ),
                         if (_filters.category != null)
                           ActiveFilter(
                             label: 'Categoría: ${_filters.category}',
@@ -217,47 +214,26 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
                           context,
                           initial: _filters,
                           expenses: all,
+                          range: DateTimeRange(start: _start, end: _end),
+                          noun: nouns,
                         );
-                        if (r != null) setState(() => _filters = r);
+                        if (r != null) {
+                          setState(() {
+                            _filters = r.filters;
+                            _start = r.range.start;
+                            _end = r.range.end;
+                          });
+                        }
                       },
-                      onClearAll: () =>
-                          setState(() => _filters = const ExpenseFilters()),
-                      summary: '${expenses.length} '
+                      onClearAll: () => setState(() {
+                        _filters = const ExpenseFilters();
+                        final t = todayRange();
+                        _start = t.start;
+                        _end = t.end;
+                      }),
+                      summary: '${rangeLabel(_start, _end)} · '
+                          '${expenses.length} '
                           '${expenses.length == 1 ? noun : nouns} · ${formatCop(total)}',
-                      quick: withoutPhoto == 0 &&
-                              _filters.photo == PhotoFilter.all
-                          ? null
-                          : Semantics(
-                              button: true,
-                              selected:
-                                  _filters.photo == PhotoFilter.withoutPhoto,
-                              label: 'Sin foto del soporte, $withoutPhoto '
-                                  '${withoutPhoto == 1 ? noun : nouns}',
-                              excludeSemantics: true,
-                              onTap: () => setState(
-                                () => _filters = _filters.copyWith(
-                                  photo:
-                                      _filters.photo == PhotoFilter.withoutPhoto
-                                          ? PhotoFilter.all
-                                          : PhotoFilter.withoutPhoto,
-                                ),
-                              ),
-                              child: FilterChip(
-                                avatar: const Icon(
-                                    Icons.no_photography_outlined,
-                                    size: 18,),
-                                label: Text('Sin foto ($withoutPhoto)'),
-                                selected:
-                                    _filters.photo == PhotoFilter.withoutPhoto,
-                                onSelected: (on) => setState(
-                                  () => _filters = _filters.copyWith(
-                                    photo: on
-                                        ? PhotoFilter.withoutPhoto
-                                        : PhotoFilter.all,
-                                  ),
-                                ),
-                              ),
-                            ),
                     ),
                   ],
                 ),

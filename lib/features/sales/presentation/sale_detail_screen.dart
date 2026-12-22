@@ -266,7 +266,7 @@ class _SaleDetailBody extends ConsumerWidget {
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _SalePhotosCard(urls: sale.photoUrls),
+            child: SalePhotosCard(urls: sale.photoUrls),
           ),
         ],
         // Breakdown de pago: solo admin lo ve y solo cuando aporta info
@@ -534,8 +534,10 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
 
 /// Galería de miniaturas del registro fotográfico de la venta; al tocar una
 /// se abre el visor con zoom y se desliza entre las demás.
-class _SalePhotosCard extends StatelessWidget {
-  const _SalePhotosCard({required this.urls});
+/// Fotos de la venta con miniaturas que abren el visor. La usan el detalle de
+/// ventas y el de caja.
+class SalePhotosCard extends StatelessWidget {
+  const SalePhotosCard({super.key, required this.urls});
 
   final List<String> urls;
 

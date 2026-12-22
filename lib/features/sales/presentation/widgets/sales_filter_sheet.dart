@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/utils/clock.dart';
-import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/text_match.dart';
+import '../../../../shared/widgets/range_filter_bar.dart';
 import '../../../../shared/widgets/search_filter_header.dart';
 import '../../domain/sale.dart';
 import '../../domain/sales_filters.dart';
@@ -37,6 +36,7 @@ Future<SalesFilters?> showSalesFilterSheet(
   required List<Sale> sales,
   required bool showDateRange,
   required bool showFinancial,
+  bool allowAllDates = true,
 }) {
   return showModalBottomSheet<SalesFilters>(
     context: context,
@@ -47,6 +47,7 @@ Future<SalesFilters?> showSalesFilterSheet(
       sales: sales,
       showDateRange: showDateRange,
       showFinancial: showFinancial,
+      allowAllDates: allowAllDates,
     ),
   );
 }
@@ -57,8 +58,10 @@ class _SalesFilterSheet extends StatefulWidget {
     required this.sales,
     required this.showDateRange,
     required this.showFinancial,
+    required this.allowAllDates,
   });
 
+  final bool allowAllDates;
   final SalesFilters initial;
   final List<Sale> sales;
   final bool showDateRange;
@@ -118,22 +121,14 @@ class _SalesFilterSheetState extends State<_SalesFilterSheet> {
   void _clear() {
     _minCtrl.clear();
     _maxCtrl.clear();
-    setState(() => _f = SalesFilters(query: _f.query, sort: _f.sort));
-  }
-
-  Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: AppClock.now().add(const Duration(days: 1)),
-      initialDateRange: _f.range,
-      helpText: 'Fechas de la venta',
-      saveText: 'Aplicar',
+    setState(
+      () => _f = SalesFilters(
+        query: _f.query,
+        sort: _f.sort,
+        range: widget.allowAllDates || _f.range != null ? todayRange() : null,
+      ),
     );
-    if (picked != null) setState(() => _f = _f.copyWith(range: picked));
   }
-
-  void _preset(DateTimeRange r) => setState(() => _f = _f.copyWith(range: r));
 
   Future<void> _pickClient() async {
     final picked = await showDialog<String>(
@@ -151,7 +146,6 @@ class _SalesFilterSheetState extends State<_SalesFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final now = AppClock.now();
     return FilterSheetScaffold(
       title: 'Filtros de ventas',
       onClear: _clear,
@@ -227,61 +221,14 @@ class _SalesFilterSheetState extends State<_SalesFilterSheet> {
                 : _f.copyWith(material: v),
           ),
         ),
-        if (widget.showDateRange) ...[
-          const FilterSectionTitle('Fechas'),
-          Wrap(
-            spacing: 8,
-            children: [
-              ActionChip(
-                label: const Text('Hoy'),
-                onPressed: () => _preset(
-                  DateTimeRange(start: startOfDay(now), end: endOfDay(now)),
-                ),
-              ),
-              ActionChip(
-                label: const Text('Esta semana'),
-                onPressed: () => _preset(
-                  DateTimeRange(
-                    start: startOfDay(
-                      now.subtract(Duration(days: now.weekday - 1)),
-                    ),
-                    end: endOfDay(now),
-                  ),
-                ),
-              ),
-              ActionChip(
-                label: const Text('Este mes'),
-                onPressed: () => _preset(
-                  DateTimeRange(start: startOfMonth(now), end: endOfMonth(now)),
-                ),
-              ),
-              ActionChip(
-                label: const Text('Últimos 30 días'),
-                onPressed: () => _preset(
-                  DateTimeRange(
-                    start: startOfDay(now.subtract(const Duration(days: 29))),
-                    end: endOfDay(now),
-                  ),
-                ),
-              ),
-            ],
+        if (widget.showDateRange)
+          RangeSection(
+            range: _f.range,
+            onChanged: (r) => setState(() => _f = _f.copyWith(range: r)),
+            onAll: widget.allowAllDates
+                ? () => setState(() => _f = _f.copyWith(clearRange: true))
+                : null,
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _pickRange,
-            icon: const Icon(Icons.date_range_outlined),
-            label: Text(
-              _f.range == null
-                  ? 'Elegir fechas'
-                  : '${formatDate(_f.range!.start)} – ${formatDate(_f.range!.end)}',
-            ),
-          ),
-          if (_f.range != null)
-            TextButton(
-              onPressed: () => setState(() => _f = _f.copyWith(clearRange: true)),
-              child: const Text('Quitar fechas'),
-            ),
-        ],
         const FilterSectionTitle('Valor de la venta'),
         Row(
           children: [

@@ -3,222 +3,289 @@ import 'package:flutter/material.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/dates.dart';
 
-/// Barra de filtros visible para fechas: chips de presets + botón "rango
-/// personalizado". Reemplaza el icono de calendario que estaba escondido
-/// en el AppBar y que no era evidente para el usuario.
+enum RangePreset {
+  today('Hoy'),
+  week('Esta semana'),
+  month('Este mes'),
+  last30('Últimos 30 días');
+
+  const RangePreset(this.label);
+  final String label;
+
+  DateTimeRange range([DateTime? at]) {
+    final now = at ?? AppClock.now();
+    return switch (this) {
+      RangePreset.today =>
+        DateTimeRange(start: startOfDay(now), end: endOfDay(now)),
+      RangePreset.week => DateTimeRange(
+          start: startOfDay(now.subtract(Duration(days: now.weekday - 1))),
+          end: endOfDay(now),
+        ),
+      // El mes natural completo, del día 1 al último: los exports semanales
+      // incluyen las parciales de inicio y fin de mes.
+      RangePreset.month =>
+        DateTimeRange(start: startOfMonth(now), end: endOfMonth(now)),
+      RangePreset.last30 => DateTimeRange(
+          start: startOfDay(now.subtract(const Duration(days: 29))),
+          end: endOfDay(now),
+        ),
+    };
+  }
+}
+
+/// El rango de hoy: lo que muestra toda pantalla al abrirse.
+DateTimeRange todayRange() => RangePreset.today.range();
+
+RangePreset? matchedRangePreset(DateTime start, DateTime end) {
+  bool same(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+  for (final p in RangePreset.values) {
+    final r = p.range();
+    if (same(start, r.start) && same(end, r.end)) return p;
+  }
+  return null;
+}
+
+/// Texto corto del rango: "Hoy", "Este mes" o "01/12/2026 – 31/12/2026".
+String rangeLabel(DateTime start, DateTime end) {
+  final p = matchedRangePreset(start, end);
+  if (p != null) return p.label;
+  return '${formatDate(start)} – ${formatDate(end)}';
+}
+
+/// Hoja para elegir el rango: atajos y fechas a mano. Devuelve el rango
+/// elegido o `null` si se cerró sin elegir.
+Future<DateTimeRange?> showRangeSheet(
+  BuildContext context, {
+  required DateTime start,
+  required DateTime end,
+}) {
+  return showModalBottomSheet<DateTimeRange>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (_) => _RangeSheet(start: start, end: end),
+  );
+}
+
+class _RangeSheet extends StatelessWidget {
+  const _RangeSheet({required this.start, required this.end});
+  final DateTime start;
+  final DateTime end;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final active = matchedRangePreset(start, end);
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Rango de fechas',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            for (final p in RangePreset.values)
+              ListTile(
+                minTileHeight: 52,
+                title: Text(p.label),
+                trailing: active == p
+                    ? Icon(Icons.check, color: theme.colorScheme.primary)
+                    : null,
+                selected: active == p,
+                onTap: () => Navigator.of(context).pop(p.range()),
+              ),
+            ListTile(
+              minTileHeight: 52,
+              leading: const Icon(Icons.date_range_outlined),
+              title: const Text('Elegir fechas…'),
+              subtitle: active == null
+                  ? Text('${formatDate(start)} – ${formatDate(end)}')
+                  : null,
+              selected: active == null,
+              onTap: () async {
+                final picked = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2020),
+                  lastDate: AppClock.now().add(const Duration(days: 1)),
+                  initialDateRange: DateTimeRange(start: start, end: end),
+                );
+                if (picked != null && context.mounted) {
+                  Navigator.of(context).pop(
+                    DateTimeRange(
+                      start: startOfDay(picked.start),
+                      end: endOfDay(picked.end),
+                    ),
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Selector de fechas de una sola fila: muestra el rango actual ("Hoy" por
+/// defecto) y abre la hoja con los atajos. Ocupa lo mínimo para que la lista
+/// o las cifras queden a la vista.
 class RangeFilterBar extends StatelessWidget {
   const RangeFilterBar({
     super.key,
     required this.start,
     required this.end,
     required this.onChanged,
+    this.trailing,
   });
 
   final DateTime start;
   final DateTime end;
   final ValueChanged<DateTimeRange> onChanged;
 
-  Future<void> _pickCustom(BuildContext context) async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: AppClock.now().add(const Duration(days: 1)),
-      initialDateRange: DateTimeRange(start: start, end: end),
-    );
-    if (picked != null) {
-      onChanged(
-        DateTimeRange(
-          start: startOfDay(picked.start),
-          end: endOfDay(picked.end),
-        ),
-      );
-    }
-  }
-
-  void _applyPreset(_RangePreset p) {
-    final now = AppClock.now();
-    DateTime newStart;
-    DateTime newEnd;
-    switch (p) {
-      case _RangePreset.today:
-        newStart = startOfDay(now);
-        newEnd = endOfDay(now);
-        break;
-      case _RangePreset.week:
-        final weekStart = now.subtract(Duration(days: now.weekday - 1));
-        newStart = startOfDay(weekStart);
-        newEnd = endOfDay(now);
-        break;
-      case _RangePreset.month:
-        // "Este mes" cubre SIEMPRE el mes natural completo: del día 1 al
-        // último día calendario, sin importar si hoy es la primera semana.
-        // Esto garantiza que los exports semanales incluyan todas las
-        // parciales de inicio y fin de mes (los meses no caben en 4
-        // semanas exactas).
-        newStart = startOfMonth(now);
-        newEnd = endOfMonth(now);
-        break;
-      case _RangePreset.last30:
-        newStart = startOfDay(now.subtract(const Duration(days: 29)));
-        newEnd = endOfDay(now);
-        break;
-    }
-    onChanged(DateTimeRange(start: newStart, end: newEnd));
-  }
+  /// Algo a la derecha de la misma fila (un total, un botón…).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final activePreset = _matchedPreset();
+    final label = rangeLabel(start, end);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.filter_alt_outlined,
-                size: 18,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+          Flexible(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              const SizedBox(width: 6),
-              Expanded(
+              onPressed: () async {
+                final r = await showRangeSheet(
+                  context,
+                  start: start,
+                  end: end,
+                );
+                if (r != null) onChanged(r);
+              },
+              icon: const Icon(Icons.calendar_month_outlined, size: 20),
+              label: Flexible(
                 child: Text(
-                  '${formatDate(start)} – ${formatDate(end)}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 48),
-                ),
-                onPressed: () => _pickCustom(context),
-                icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                label: const Text('Rango'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            children: [
-              _Chip(
-                label: 'Hoy',
-                selected: activePreset == _RangePreset.today,
-                onTap: () => _applyPreset(_RangePreset.today),
-              ),
-              _Chip(
-                label: 'Esta semana',
-                short: 'Semana',
-                selected: activePreset == _RangePreset.week,
-                onTap: () => _applyPreset(_RangePreset.week),
-              ),
-              _Chip(
-                label: 'Este mes',
-                short: 'Mes',
-                selected: activePreset == _RangePreset.month,
-                onTap: () => _applyPreset(_RangePreset.month),
-              ),
-              _Chip(
-                label: 'Últimos 30 días',
-                short: '30 días',
-                selected: activePreset == _RangePreset.last30,
-                onTap: () => _applyPreset(_RangePreset.last30),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Detecta cuál preset coincide con el rango actual para resaltar el chip.
-  _RangePreset? _matchedPreset() {
-    final now = AppClock.now();
-    final today = startOfDay(now);
-    if (_sameDay(start, today) && _sameDay(end, endOfDay(now))) {
-      return _RangePreset.today;
-    }
-    final weekStart = startOfDay(now.subtract(Duration(days: now.weekday - 1)));
-    if (_sameDay(start, weekStart) && _sameDay(end, endOfDay(now))) {
-      return _RangePreset.week;
-    }
-    if (_sameDay(start, startOfMonth(now)) && _sameDay(end, endOfMonth(now))) {
-      return _RangePreset.month;
-    }
-    final last30 = startOfDay(now.subtract(const Duration(days: 29)));
-    if (_sameDay(start, last30) && _sameDay(end, endOfDay(now))) {
-      return _RangePreset.last30;
-    }
-    return null;
-  }
-
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-}
-
-enum _RangePreset { today, week, month, last30 }
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    this.short,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-
-  /// Texto visible más corto para que los cuatro quepan en una fila a 360 px;
-  /// el lector de pantalla sigue leyendo [label].
-  final String? short;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bg = selected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.primary.withValues(alpha: 0.12);
-    final fg =
-        selected ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
-    // La pastilla se ve de ~34 px pero la zona táctil es de 48.
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                short ?? label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge,
                 ),
               ),
             ),
           ),
-        ),
+          if (trailing != null) ...[
+            const Spacer(),
+            trailing!,
+          ],
+        ],
       ),
+    );
+  }
+}
+
+/// Sección "Fechas" para dentro de una hoja de filtros: los mismos atajos que
+/// el selector de rango y la opción de elegir fechas a mano.
+class RangeSection extends StatelessWidget {
+  const RangeSection({
+    super.key,
+    required this.range,
+    required this.onChanged,
+    this.onAll,
+  });
+
+  /// `null` = sin límite de fechas (solo si se ofrece [onAll]).
+  final DateTimeRange? range;
+  final ValueChanged<DateTimeRange> onChanged;
+
+  /// Si se pasa, aparece la ficha "Todas" que quita el límite de fechas.
+  final VoidCallback? onAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = range;
+    final active =
+        r == null ? null : matchedRangePreset(r.start, r.end);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Fechas',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (onAll != null)
+              ChoiceChip(
+                label: const Text('Todas'),
+                selected: r == null,
+                onSelected: (_) => onAll!(),
+              ),
+            for (final p in RangePreset.values)
+              ChoiceChip(
+                label: Text(p.label),
+                selected: active == p,
+                onSelected: (_) => onChanged(p.range()),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final picked = await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(2020),
+              lastDate: AppClock.now().add(const Duration(days: 1)),
+              initialDateRange: r,
+            );
+            if (picked != null) {
+              onChanged(
+                DateTimeRange(
+                  start: startOfDay(picked.start),
+                  end: endOfDay(picked.end),
+                ),
+              );
+            }
+          },
+          icon: const Icon(Icons.date_range_outlined),
+          label: Text(
+            r != null && active == null
+                ? '${formatDate(r.start)} – ${formatDate(r.end)}'
+                : 'Elegir fechas',
+          ),
+        ),
+      ],
     );
   }
 }
