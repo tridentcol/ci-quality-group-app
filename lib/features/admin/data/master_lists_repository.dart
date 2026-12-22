@@ -453,7 +453,7 @@ class MasterListsRepository {
 
   /// Agrega a una lista ya existente los valores de [wanted] que no estén (sin
   /// distinguir mayúsculas ni tildes, ni si ya hay una variante más larga del
-  /// nombre, como "Angeli Gómez"). Las demás opciones no se tocan.
+  /// nombre, como "Anyely Gómez"). Las demás opciones no se tocan.
   Future<void> _ensureItems(String listId, List<String> wanted) async {
     if (wanted.isEmpty) return;
     final snap = await _itemsCol(listId).get();
@@ -597,7 +597,7 @@ List<Map<String, dynamic>> _defaultListsSeed() => [
                 'trabajadores a reintegrar). Se llena con el uso.',
         'items': <String>[],
         // Quien opera el negocio y hace los gastos; se agregan si faltan.
-        'ensureItems': <String>['Angeli'],
+        'ensureItems': <String>['Anyely'],
       },
     ];
 

@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## Sin publicar
+## [1.16.0+32] — 2026-12-22
 
 ### Cierre de caja automático
 - **Sin abrir ni cerrar la caja:** cada día es un informe que se arma solo con lo cobrado, gastado y pagado ese día (hora de Colombia). A la medianoche empieza otro día en cero, así que un cierre olvidado ya no arrastra el día anterior a "Hoy".
@@ -19,7 +19,7 @@ celulares acepten la actualización sobre la versión anterior.
 ### Corregir la caja de días anteriores (solo admin)
 - **Corregir la caja de este día:** desde el informe de un día (hasta 3 días después) el admin ve ventas, abonos, gastos y material de ese día, abre o edita cada uno con sus pantallas y agrega lo que faltó (ventas, abonos, gastos, pagos, material, entregas) con los mismos formularios, ya fechados en ese día. Pasados 3 días la caja queda cerrada y los selectores de fecha ya no ofrecen días más antiguos.
 - **Fotos:** siguen obligatorias el mismo día; en cargas tardías (día anterior) son opcionales.
-- **Gastos:** el descriptivo pasa a ser "Motivo: en qué se gasta", "Quién pagó" pasa a "Quién lo hizo" (lista maestra, ahora con Angeli) y se agrega "De dónde sale la plata" (texto libre). El informe y su PDF muestran motivo, quién lo hizo, de dónde salió la plata, categoría y quién lo registró.
+- **Gastos:** el descriptivo pasa a ser "Motivo: en qué se gasta", "Quién pagó" pasa a "Quién lo hizo" (lista maestra, ahora con Anyely) y se agrega "De dónde sale la plata" (texto libre). El informe y su PDF muestran motivo, quién lo hizo, de dónde salió la plata, categoría y quién lo registró.
 
 ## [1.15.0+31] — 2026-12-21
 
