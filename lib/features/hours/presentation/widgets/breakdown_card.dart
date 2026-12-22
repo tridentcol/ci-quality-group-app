@@ -71,7 +71,7 @@ class BreakdownCard extends StatelessWidget {
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: value == Duration.zero
                               ? theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.4)
+                                  .withValues(alpha: 0.6)
                               : theme.colorScheme.onSurface,
                         ),
                       ),
@@ -80,7 +80,7 @@ class BreakdownCard extends StatelessWidget {
                       formatHours(value),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: value == Duration.zero
-                            ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
+                            ? theme.colorScheme.onSurface.withValues(alpha: 0.6)
                             : theme.colorScheme.onSurface,
                         fontWeight: value == Duration.zero
                             ? FontWeight.w400

@@ -127,6 +127,7 @@ class _ProfitScreenState extends ConsumerState<ProfitScreen> {
                   const Divider(height: 20),
                   _Line('Utilidad bruta', r.grossProfit, bold: true),
                   _Line('Gastos de bodega', -r.expensesTotal),
+                  _Line('Pagos', -r.paymentsTotal),
                   _Line('Pérdidas de cartera', -r.lossAmount),
                   const Divider(height: 20),
                   _Line(
@@ -320,7 +321,7 @@ class _Line extends StatelessWidget {
               ],
             ),
           ),
-          Text(formatCop(value), style: style),
+          Text(formatCop(value == 0 ? 0 : value), style: style),
         ],
       ),
     );

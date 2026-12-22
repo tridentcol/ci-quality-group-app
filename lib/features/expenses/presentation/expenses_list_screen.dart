@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -123,14 +125,14 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
         label: Text('Nuevo $noun'),
       ),
       body: CenteredContent(
-        maxWidth: 960,
+        maxWidth: 1280,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: SizedBox(
                 width: double.infinity,
-                child: SegmentedButton<ExpenseKind>(
+                child: ViewSwitcher<ExpenseKind>(
                   showSelectedIcon: false,
                   segments: [
                     for (final k in ExpenseKind.values)
@@ -274,11 +276,10 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
                         ],
                       );
                     }
-                    return ListView.separated(
+                    return AdaptiveCardList(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                       itemCount: list.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (context, i) => ExpenseCard(
                         expense: list[i],
                         onTap: () => context.push('/expenses/${list[i].id}'),

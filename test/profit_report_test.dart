@@ -70,7 +70,9 @@ SaleItem _item(String material, num qty, num price, {String? variant}) =>
       unitPrice: price,
     );
 
-Expense _expense(num amount) => Expense(
+Expense _expense(num amount, {ExpenseKind kind = ExpenseKind.expense}) =>
+    Expense(
+      kind: kind,
       id: 'e',
       date: DateTime(2026, 11, 5),
       description: 'x',
@@ -82,6 +84,21 @@ Expense _expense(num amount) => Expense(
     );
 
 void main() {
+  test('los pagos se informan aparte de los gastos y también restan', () {
+    final r = ProfitReport.compute(
+      sales: const [],
+      expenses: [
+        _expense(50000),
+        _expense(300000, kind: ExpenseKind.payment),
+      ],
+      allEntries: const [],
+      costs: const {},
+    );
+    expect(r.expensesTotal, 50000);
+    expect(r.paymentsTotal, 300000);
+    expect(r.netProfit, -350000);
+  });
+
   test('costo promedio ponderado y utilidad bruta/neta', () {
     final entries = [
       _entry('i1', MaterialMovementType.ingreso, 'LAMINA', 100),
@@ -134,7 +151,8 @@ void main() {
       sales: [
         _sale('a', 'C', [_item('LAMINA', 10, 2000)]),
         _sale('b', 'C', [_item('LAMINA', 10, 2000)], state: SaleState.generada),
-        _sale('c', 'C', [_item('LAMINA', 10, 2000)], state: SaleState.cancelada),
+        _sale('c', 'C', [_item('LAMINA', 10, 2000)],
+            state: SaleState.cancelada,),
       ],
       expenses: const [],
       allEntries: entries,

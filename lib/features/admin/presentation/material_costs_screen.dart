@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -79,7 +80,7 @@ class _MaterialCostsScreenState extends ConsumerState<MaterialCostsScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: SegmentedButton<bool>(
+                  child: ViewSwitcher<bool>(
                     showSelectedIcon: false,
                     segments: [
                       ButtonSegment(

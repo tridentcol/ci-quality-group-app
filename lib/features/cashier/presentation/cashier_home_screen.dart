@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,6 +77,8 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
 
   bool _tabsScroll(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 520 ||
+      // En pantalla ancha, pestañas compactas junto al contenido.
+      MediaQuery.sizeOf(context).width >= 900 ||
       MediaQuery.textScalerOf(context).scale(14) > 16;
 
   /// En "Cierre" no aplican la búsqueda ni el rango de fechas de las ventas.
@@ -132,37 +135,44 @@ class _CashierHomeScreenState extends ConsumerState<CashierHomeScreen>
         ],
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(_onClosingTab ? 48 : 108),
-          child: Column(
-            children: [
-              if (!_onClosingTab)
-                _FilterBar(
-                  searchCtrl: _searchCtrl,
-                  range: _range,
-                  onRangeTap: _pickRange,
-                  onRangeClear: _range == null
-                      ? null
-                      : () => setState(() => _range = null),
-                  onSearchChanged: (_) => setState(() {}),
-                ),
-              TabBar(
-                controller: _tabs,
-                // Con pantalla angosta o letra grande las 4 pestañas no caben:
-                // pasan a desplazarse en vez de montarse unas sobre otras.
-                isScrollable: _tabsScroll(context),
-                tabAlignment: _tabsScroll(context) ? TabAlignment.start : null,
-                tabs: [
-                  _TabLabel(label: 'Pendientes', badge: pendingBadge),
-                  _TabLabel(label: 'Deudas', badge: debtsBadge),
-                  const _TabLabel(label: 'Cerradas'),
-                  if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: Column(
+                children: [
+                  if (!_onClosingTab)
+                    _FilterBar(
+                      searchCtrl: _searchCtrl,
+                      range: _range,
+                      onRangeTap: _pickRange,
+                      onRangeClear: _range == null
+                          ? null
+                          : () => setState(() => _range = null),
+                      onSearchChanged: (_) => setState(() {}),
+                    ),
+                  TabBar(
+                    controller: _tabs,
+                    // Con pantalla angosta o letra grande las 4 pestañas no caben:
+                    // pasan a desplazarse en vez de montarse unas sobre otras.
+                    isScrollable: _tabsScroll(context),
+                    tabAlignment:
+                        _tabsScroll(context) ? TabAlignment.start : null,
+                    tabs: [
+                      _TabLabel(label: 'Pendientes', badge: pendingBadge),
+                      _TabLabel(label: 'Deudas', badge: debtsBadge),
+                      const _TabLabel(label: 'Cerradas'),
+                      if (_hasClosingTab) const _TabLabel(label: 'Cierre'),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
       body: CenteredContent(
-        maxWidth: 960,
+        maxWidth: 1280,
         child: TabBarView(
           controller: _tabs,
           children: [
@@ -423,9 +433,8 @@ class _PendingTab extends StatelessWidget {
         message: 'Las solicitudes nuevas aparecen aquí.',
       );
     }
-    return ListView.separated(
+    return AdaptiveCardList(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemCount: sales.length,
       itemBuilder: (context, i) => _CashierSaleCard(
         sale: sales[i],
@@ -538,9 +547,8 @@ class _DebtsTab extends StatelessWidget {
           ),
         _DebtsToolbar(sort: sort, onChanged: onSortChanged),
         Expanded(
-          child: ListView.separated(
+          child: AdaptiveCardList(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemCount: visible.length,
             itemBuilder: (context, i) => _CashierSaleCard(
               sale: visible[i],
@@ -655,9 +663,8 @@ class _ClosedTab extends StatelessWidget {
         message: 'Las ventas pagadas o canceladas aparecen aquí.',
       );
     }
-    return ListView.separated(
+    return AdaptiveCardList(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemCount: sales.length,
       itemBuilder: (context, i) => _CashierSaleCard(
         sale: sales[i],

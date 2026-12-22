@@ -38,7 +38,7 @@ class SalesHomeScreen extends ConsumerWidget {
         label: const Text('Nueva venta'),
       ),
       body: CenteredContent(
-        maxWidth: 960,
+        maxWidth: 1280,
         child: salesAsync.when(
           loading: () => const SkeletonList(),
           error: (e, _) => AppErrorView(

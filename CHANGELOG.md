@@ -16,6 +16,15 @@ celulares acepten la actualización sobre la versión anterior.
 - **Buscador de Caja:** a todo el ancho en celular; el rango de fechas pasa a un icono.
 - **Legibilidad:** textos de apoyo y etiquetas de la barra inferior más grandes.
 
+### Pantalla ancha (tanda 2)
+- **Listas en columnas:** Caja, Ventas, Gastos, Material, Horas, Usuarios, Trabajadores y Listas maestras reparten las tarjetas en 2 o 3 columnas según el ancho.
+- **Cierre de caja:** "Hoy" con lo de hoy a un lado y las acciones al otro; el detalle del cierre con el resumen fijo a un lado y las secciones al otro; el acumulado con el resumen y la lista de deudas lado a lado.
+- **Alineación:** buscador, pestañas y selectores (Hoy | Historial, Gastos | Pagos, Resumen | Movimientos…) alineados con el contenido y con ancho cómodo en vez de estirarse.
+- **Administración:** Configuración en dos columnas y Material con "Por proveedor" y "Por material" lado a lado.
+- **Menú lateral accesible:** el menú del administrador no aparecía para el lector de pantalla ni el teclado; ahora sí, con el elemento activo marcado y nombres también cuando está compacto.
+- **Pagos separados en Utilidad y Métricas:** Utilidad muestra "Gastos de bodega" y "Pagos" por separado, y Métricas "Gastos y pagos del rango" con cada total. Se quitó el "-0 $".
+- **Zonas táctiles:** el menú lateral (Tema, Cerrar sesión) pasa a 48 px; los renglones en cero de Horas se leen mejor.
+
 ## [1.12.0+28] — 2026-12-21
 
 ### Pagos, cierre más claro y acumulado aparte

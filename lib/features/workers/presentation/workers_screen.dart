@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -160,10 +161,9 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                       ],
                     );
                   }
-                  return ListView.separated(
+                  return AdaptiveCardList(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, i) {
                       final w = filtered[i];
                       return _WorkerCard(

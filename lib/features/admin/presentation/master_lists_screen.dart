@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -71,10 +72,9 @@ class _MasterListsScreenState extends ConsumerState<MasterListsScreen> {
                 ],
               );
             }
-            return ListView.separated(
+            return AdaptiveCardList(
               padding: const EdgeInsets.all(16),
               itemCount: data.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
                 final list = data[i];
                 return Card(

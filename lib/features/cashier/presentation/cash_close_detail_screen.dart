@@ -66,7 +66,8 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-            'Cierre del ${day == null ? shift.businessDate : formatDate(day)}',),
+          'Cierre del ${day == null ? shift.businessDate : formatDate(day)}',
+        ),
         actions: [
           IconButton(
             tooltip: 'Descargar informe en PDF',
@@ -112,39 +113,82 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        _Header(summary: s),
-        const SizedBox(height: 12),
-        _ResultCard(summary: s),
-        const SizedBox(height: 12),
-        _MoneyCard(summary: s),
-        const SizedBox(height: 20),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('Toca una sección para ver el detalle.'),
-        ),
-        _SalesBlock(summary: s),
-        const SizedBox(height: 10),
-        _OtherPaymentsBlock(summary: s),
-        const SizedBox(height: 10),
-        _CashBlock(summary: s),
-        const SizedBox(height: 10),
-        _ExpensesBlock(summary: s),
-        const SizedBox(height: 10),
-        _ExpensesBlock(summary: s, payouts: true),
-        const SizedBox(height: 10),
-        _MaterialBlock(summary: s),
-        const SizedBox(height: 10),
-        _ActivityBlock(summary: s),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: busy ? null : onDownload,
-          icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text('Descargar informe en PDF'),
-        ),
-      ],
+    final overview = <Widget>[
+      _Header(summary: s),
+      const SizedBox(height: 12),
+      _ResultCard(summary: s),
+      const SizedBox(height: 12),
+      _MoneyCard(summary: s),
+    ];
+    final blocks = <Widget>[
+      const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text('Toca una sección para ver el detalle.'),
+      ),
+      _SalesBlock(summary: s),
+      const SizedBox(height: 10),
+      _OtherPaymentsBlock(summary: s),
+      const SizedBox(height: 10),
+      _CashBlock(summary: s),
+      const SizedBox(height: 10),
+      _ExpensesBlock(summary: s),
+      const SizedBox(height: 10),
+      _ExpensesBlock(summary: s, payouts: true),
+      const SizedBox(height: 10),
+      _MaterialBlock(summary: s),
+      const SizedBox(height: 10),
+      _ActivityBlock(summary: s),
+    ];
+    final download = FilledButton.icon(
+      onPressed: busy ? null : onDownload,
+      icon: const Icon(Icons.picture_as_pdf_outlined),
+      label: const Text('Descargar informe en PDF'),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 900;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            // En pantalla ancha: el resumen fijo a un lado y el detalle al otro.
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 32),
+                          children: [
+                            ...overview,
+                            const SizedBox(height: 16),
+                            download,
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(8, 12, 16, 32),
+                          children: blocks,
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    children: [
+                      ...overview,
+                      const SizedBox(height: 20),
+                      ...blocks,
+                      const SizedBox(height: 24),
+                      download,
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 }
@@ -561,8 +605,11 @@ class _SalesBlock extends StatelessWidget {
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                child: _Line('Total vendido', formatCop(s.salesTotal),
-                    strong: true,),
+                child: _Line(
+                  'Total vendido',
+                  formatCop(s.salesTotal),
+                  strong: true,
+                ),
               ),
             ],
     );
@@ -648,8 +695,11 @@ class _CashBlock extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           child: Column(
             children: [
-              _Line('Recibido en total', formatCop(s.totalReceived),
-                  strong: true,),
+              _Line(
+                'Recibido en total',
+                formatCop(s.totalReceived),
+                strong: true,
+              ),
               _Line('  Efectivo', formatCop(s.cashReceived)),
               _Line('  Transferencias', formatCop(s.transferReceived)),
               _Line(
@@ -876,8 +926,11 @@ class _ActivityBlock extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Icon(_icon(e.kind),
-                        size: 18, color: theme.colorScheme.primary,),
+                    Icon(
+                      _icon(e.kind),
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(

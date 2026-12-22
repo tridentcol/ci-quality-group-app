@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/clock.dart';
@@ -180,7 +181,7 @@ class _ClientsBreakdownScreenState
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
-                      child: SegmentedButton<_ClientFilter>(
+                      child: ViewSwitcher<_ClientFilter>(
                         segments: const [
                           ButtonSegment(
                             value: _ClientFilter.all,

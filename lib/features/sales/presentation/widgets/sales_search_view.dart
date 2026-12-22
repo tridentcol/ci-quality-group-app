@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/adaptive_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -245,8 +246,7 @@ class _SalesSearchViewState extends ConsumerState<SalesSearchView> {
           else
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              sliver: SliverList.separated(
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+              sliver: SliverAdaptiveCards(
                 itemCount: results.length,
                 itemBuilder: (context, i) => SaleCard(
                   sale: results[i],

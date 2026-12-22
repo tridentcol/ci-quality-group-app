@@ -61,7 +61,8 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
         .where(
           (s) =>
               q.isEmpty ||
-              normalizeForMatch('${s.consecutive} ${s.providerName}').contains(q),
+              normalizeForMatch('${s.consecutive} ${s.providerName}')
+                  .contains(q),
         )
         .toList()
       ..sort(
@@ -76,10 +77,102 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
         )
         .length;
 
+    final summaryWidgets = <Widget>[
+      Card(
+        color: theme.colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Por cobrar', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 4),
+              Text(
+                formatCop(sum(receivables)),
+                style: theme.textTheme.headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '${receivables.length} '
+                '${receivables.length == 1 ? 'venta con saldo' : 'ventas con saldo'}'
+                '${overdue > 0 ? ' · $overdue vencidas' : ''}',
+                style: theme.textTheme.bodyMedium,
+              ),
+              if (lost.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Aparte, pérdidas de cartera: ${formatCop(sum(lost))} '
+                  '(${lost.length}). No se cuentan como por cobrar.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      if (register != null && register.isOpen) ...[
+        const SizedBox(height: 12),
+        _TotalInBox(register: register),
+      ],
+    ];
+    final debtWidgets = <Widget>[
+      Text(
+        'Deudas',
+        style:
+            theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      SearchFilterHeader(
+        hint: 'Consecutivo o cliente…',
+        query: _query,
+        onQueryChanged: (v) => setState(() => _query = v),
+        onOpenFilters: () => setState(() => _oldestFirst = !_oldestFirst),
+        activeCount: _oldestFirst ? 1 : 0,
+        active: [
+          if (_oldestFirst)
+            ActiveFilter(
+              label: 'Orden: más antiguas primero',
+              onRemove: () => setState(() => _oldestFirst = false),
+            ),
+        ],
+        onClearAll: () => setState(() {
+          _query = '';
+          _oldestFirst = false;
+        }),
+        summary: '${list.length} de ${receivables.length} · '
+            '${formatCop(sum(list))}',
+      ),
+      if (list.isEmpty)
+        const EmptyState(
+          icon: Icons.check_circle_outline,
+          title: 'Sin deudas',
+          message: 'No hay ventas con saldo pendiente.',
+        )
+      else
+        for (final s in list)
+          Card(
+            child: ListTile(
+              minVerticalPadding: 12,
+              title: Text('${s.consecutive} · ${s.providerName}'),
+              subtitle: Text(
+                'Venta del ${formatDate(s.date)}'
+                '${s.creditDueDate == null ? '' : ' · plazo ${formatDate(s.creditDueDate!)}'}',
+              ),
+              trailing: Text(
+                formatCop(s.outstandingBalance),
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              onTap:
+                  canOpenSale ? () => context.push('/cashier/${s.id}') : null,
+            ),
+          ),
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Acumulado y deudas')),
       body: CenteredContent(
-        maxWidth: 760,
+        maxWidth: 1200,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
@@ -91,94 +184,31 @@ class _CashAccumulatedScreenState extends ConsumerState<CashAccumulatedScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              color: theme.colorScheme.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Por cobrar', style: theme.textTheme.labelLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatCop(sum(receivables)),
-                      style: theme.textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: summaryWidgets,
                     ),
-                    Text(
-                      '${receivables.length} '
-                      '${receivables.length == 1 ? 'venta con saldo' : 'ventas con saldo'}'
-                      '${overdue > 0 ? ' · $overdue vencidas' : ''}',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    if (lost.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Aparte, pérdidas de cartera: ${formatCop(sum(lost))} '
-                        '(${lost.length}). No se cuentan como por cobrar.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (register != null && register.isOpen) ...[
-              const SizedBox(height: 12),
-              _TotalInBox(register: register),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              'Deudas',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            SearchFilterHeader(
-              hint: 'Consecutivo o cliente…',
-              query: _query,
-              onQueryChanged: (v) => setState(() => _query = v),
-              onOpenFilters: () =>
-                  setState(() => _oldestFirst = !_oldestFirst),
-              activeCount: _oldestFirst ? 1 : 0,
-              active: [
-                if (_oldestFirst)
-                  ActiveFilter(
-                    label: 'Orden: más antiguas primero',
-                    onRemove: () => setState(() => _oldestFirst = false),
                   ),
-              ],
-              onClearAll: () => setState(() {
-                _query = '';
-                _oldestFirst = false;
-              }),
-              summary: '${list.length} de ${receivables.length} · '
-                  '${formatCop(sum(list))}',
-            ),
-            if (list.isEmpty)
-              const EmptyState(
-                icon: Icons.check_circle_outline,
-                title: 'Sin deudas',
-                message: 'No hay ventas con saldo pendiente.',
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: debtWidgets,
+                    ),
+                  ),
+                ],
               )
-            else
-              for (final s in list)
-                Card(
-                  child: ListTile(
-                    minVerticalPadding: 12,
-                    title: Text('${s.consecutive} · ${s.providerName}'),
-                    subtitle: Text(
-                      'Venta del ${formatDate(s.date)}'
-                      '${s.creditDueDate == null ? '' : ' · plazo ${formatDate(s.creditDueDate!)}'}',
-                    ),
-                    trailing: Text(
-                      formatCop(s.outstandingBalance),
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    onTap:
-                        canOpenSale ? () => context.push('/cashier/${s.id}') : null,
-                  ),
-                ),
+            else ...[
+              ...summaryWidgets,
+              const SizedBox(height: 16),
+              ...debtWidgets,
+            ],
           ],
         ),
       ),

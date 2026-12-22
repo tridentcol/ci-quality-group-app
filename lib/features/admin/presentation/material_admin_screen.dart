@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -63,7 +64,7 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: SizedBox(
               width: double.infinity,
-              child: SegmentedButton<bool>(
+              child: ViewSwitcher<bool>(
                 showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(
@@ -139,7 +140,7 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
-                        child: SegmentedButton<_MaterialView>(
+                        child: ViewSwitcher<_MaterialView>(
                           segments: const [
                             ButtonSegment(
                               value: _MaterialView.ingresos,
@@ -219,44 +220,73 @@ class _MaterialSection extends StatelessWidget {
             ),
           )
         else ...[
-          _SectionLabel('Por $counterpartyLabel'),
-          const SizedBox(height: 8),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final c in metrics.topCompanies)
-                  ListTile(
-                    title: Text(c.name),
-                    subtitle:
-                        Text('${c.count} registro${c.count == 1 ? '' : 's'}'),
-                    trailing: Text(
-                      _formatByUnit(c.quantityByUnit),
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final byCompany = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SectionLabel('Por $counterpartyLabel'),
+                  const SizedBox(height: 8),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (final c in metrics.topCompanies)
+                          ListTile(
+                            title: Text(c.name),
+                            subtitle: Text(
+                              '${c.count} registro${c.count == 1 ? '' : 's'}',
+                            ),
+                            trailing: Text(
+                              _formatByUnit(c.quantityByUnit),
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Por material'),
-          const SizedBox(height: 8),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final entry in metrics.byMaterial.entries)
-                  ListTile(
-                    title: Text(entry.key),
-                    trailing: Text(
-                      _formatByUnit(entry.value),
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                ],
+              );
+              final byMaterial = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _SectionLabel('Por material'),
+                  const SizedBox(height: 8),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (final entry in metrics.byMaterial.entries)
+                          ListTile(
+                            title: Text(entry.key),
+                            trailing: Text(
+                              _formatByUnit(entry.value),
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-              ],
-            ),
+                ],
+              );
+              // En pantalla ancha, las dos listas lado a lado.
+              if (constraints.maxWidth >= 900) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: byCompany),
+                    const SizedBox(width: 16),
+                    Expanded(child: byMaterial),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [byCompany, const SizedBox(height: 16), byMaterial],
+              );
+            },
           ),
         ],
       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -70,7 +71,7 @@ class MaterialHomeScreen extends ConsumerWidget {
       ),
       bottomNavigationBar: const ModuleBottomBar(current: AppModule.material),
       body: const CenteredContent(
-        maxWidth: 960,
+        maxWidth: 1280,
         child: MaterialSearchView(),
       ),
     );
@@ -211,8 +212,7 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
               else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  sliver: SliverList.separated(
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  sliver: SliverAdaptiveCards(
                     itemCount: results.length,
                     itemBuilder: (context, i) => MaterialEntryCard(
                       entry: results[i],

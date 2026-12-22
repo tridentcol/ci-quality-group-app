@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/adaptive_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -21,69 +22,71 @@ class AdminSettingsScreen extends ConsumerWidget {
     return Scaffold(
       drawer: adminDrawerOrNull(context, '/admin/settings'),
       appBar: AppBar(title: const Text('Configuración')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          _SettingsCard(
-            icon: Icons.tune_outlined,
-            title: 'Jornada laboral',
-            description:
-                'Horarios de entrada/salida, almuerzo y franjas diurna/nocturna que usa el cálculo legal de horas.',
-            onTap: () => context.push('/admin/settings/schedule'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: Icons.groups_outlined,
-            title: 'Turnos',
-            description:
-                'Horarios por grupo de trabajadores (mañana, tarde…). También los puede ajustar el encargado de horas.',
-            onTap: () => context.push('/hours/shifts'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: delegation.isCurrentlyActive
-                ? Icons.lock_open_outlined
-                : Icons.lock_outline,
-            title: 'Delegación caja',
-            description:
-                'Permite excepcionalmente al rol Ventas registrar el pago de una venta cuando no hay alguien en caja.',
-            trailing: _DelegationStatusChip(delegation: delegation),
-            onTap: () => context.push('/admin/settings/delegation'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: Icons.mail_outline,
-            title: 'Notificaciones de material',
-            description:
-                'Correos que reciben el aviso cada vez que se registra un ingreso de material.',
-            onTap: () =>
-                context.push('/admin/settings/material-notifications'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: Icons.list_alt_outlined,
-            title: 'Listas maestras',
-            description:
-                'Catálogos editables: clientes, materiales, tipos, métodos de pago, destinos de transferencia y más.',
-            onTap: () => context.push('/admin/master-lists'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: Icons.manage_accounts_outlined,
-            title: 'Usuarios',
-            description:
-                'Altas, bajas y roles de las personas que usan la app (admin, ventas, caja, horas, auditor).',
-            onTap: () => context.push('/admin/users'),
-          ),
-          const SizedBox(height: 12),
-          _SettingsCard(
-            icon: Icons.engineering_outlined,
-            title: 'Trabajadores',
-            description:
-                'Personal operativo cuyas horas se registran (no son usuarios de la app).',
-            onTap: () => context.push('/admin/workers'),
-          ),
-        ],
+      body: Builder(
+        builder: (context) {
+          final cards = <Widget>[
+            _SettingsCard(
+              icon: Icons.tune_outlined,
+              title: 'Jornada laboral',
+              description:
+                  'Horarios de entrada/salida, almuerzo y franjas diurna/nocturna que usa el cálculo legal de horas.',
+              onTap: () => context.push('/admin/settings/schedule'),
+            ),
+            _SettingsCard(
+              icon: Icons.groups_outlined,
+              title: 'Turnos',
+              description:
+                  'Horarios por grupo de trabajadores (mañana, tarde…). También los puede ajustar el encargado de horas.',
+              onTap: () => context.push('/hours/shifts'),
+            ),
+            _SettingsCard(
+              icon: delegation.isCurrentlyActive
+                  ? Icons.lock_open_outlined
+                  : Icons.lock_outline,
+              title: 'Delegación caja',
+              description:
+                  'Permite excepcionalmente al rol Ventas registrar el pago de una venta cuando no hay alguien en caja.',
+              trailing: _DelegationStatusChip(delegation: delegation),
+              onTap: () => context.push('/admin/settings/delegation'),
+            ),
+            _SettingsCard(
+              icon: Icons.mail_outline,
+              title: 'Notificaciones de material',
+              description:
+                  'Correos que reciben el aviso cada vez que se registra un ingreso de material.',
+              onTap: () =>
+                  context.push('/admin/settings/material-notifications'),
+            ),
+            _SettingsCard(
+              icon: Icons.list_alt_outlined,
+              title: 'Listas maestras',
+              description:
+                  'Catálogos editables: clientes, materiales, tipos, métodos de pago, destinos de transferencia y más.',
+              onTap: () => context.push('/admin/master-lists'),
+            ),
+            _SettingsCard(
+              icon: Icons.manage_accounts_outlined,
+              title: 'Usuarios',
+              description:
+                  'Altas, bajas y roles de las personas que usan la app (admin, ventas, caja, horas, auditor).',
+              onTap: () => context.push('/admin/users'),
+            ),
+            _SettingsCard(
+              icon: Icons.engineering_outlined,
+              title: 'Trabajadores',
+              description:
+                  'Personal operativo cuyas horas se registran (no son usuarios de la app).',
+              onTap: () => context.push('/admin/workers'),
+            ),
+          ];
+          return AdaptiveCardList(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            spacing: 12,
+            minCardWidth: 480,
+            itemCount: cards.length,
+            itemBuilder: (context, i) => cards[i],
+          );
+        },
       ),
     );
   }
@@ -149,8 +152,8 @@ class _SettingsCard extends StatelessWidget {
                     Text(
                       description,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.7),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -207,11 +210,14 @@ class _DelegationStatusChip extends StatelessWidget {
     final scheme = theme.colorScheme;
     if (d.isCurrentlyActive) {
       final until = d.expiresAt;
-      final label = until == null
-          ? 'Activa'
-          : 'Activa · vence ${formatTime(until)}';
-      return (label, scheme.primary.withValues(alpha: 0.15), scheme.primary,
-          Icons.lock_open_outlined,);
+      final label =
+          until == null ? 'Activa' : 'Activa · vence ${formatTime(until)}';
+      return (
+        label,
+        scheme.primary.withValues(alpha: 0.15),
+        scheme.primary,
+        Icons.lock_open_outlined,
+      );
     }
     if (d.isScheduled) {
       return (
@@ -237,4 +243,3 @@ class _DelegationStatusChip extends StatelessWidget {
     );
   }
 }
-

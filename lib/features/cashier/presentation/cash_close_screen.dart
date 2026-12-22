@@ -217,32 +217,65 @@ class _CashClosePanelState extends ConsumerState<CashClosePanel> {
       data: (register) {
         final config =
             configAsync.valueOrNull ?? const CashRegisterConfig.defaults();
-        final today = ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            _StatusCard(register: register, config: config),
-            const SizedBox(height: 16),
-            if (register.isOpen) ...[
-              _LiveExpectedCard(register: register),
-              const SizedBox(height: 16),
-            ],
-            _PrimaryAction(
-              register: register,
-              busy: _busy,
-              onOpen: () => _onOpen(register),
-              onClose: () => _onClose(register),
-            ),
-            if (isAdmin) ...[
-              const SizedBox(height: 16),
-              _ClosingTimeCard(
+        final status = _StatusCard(register: register, config: config);
+        final live =
+            register.isOpen ? _LiveExpectedCard(register: register) : null;
+        final action = _PrimaryAction(
+          register: register,
+          busy: _busy,
+          onOpen: () => _onOpen(register),
+          onClose: () => _onClose(register),
+        );
+        final closingTime = isAdmin
+            ? _ClosingTimeCard(
                 config: config,
                 onEdit: () => _onEditClosingTime(config),
-              ),
-            ],
-          ],
+              )
+            : null;
+        // En pantalla ancha, lo de hoy a un lado y las acciones al otro.
+        final today = LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 900 && live != null;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: wide
+                  ? [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                status,
+                                const SizedBox(height: 16),
+                                action,
+                                if (closingTime != null) ...[
+                                  const SizedBox(height: 16),
+                                  closingTime,
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(child: live),
+                        ],
+                      ),
+                    ]
+                  : [
+                      status,
+                      const SizedBox(height: 16),
+                      if (live != null) ...[live, const SizedBox(height: 16)],
+                      action,
+                      if (closingTime != null) ...[
+                        const SizedBox(height: 16),
+                        closingTime,
+                      ],
+                    ],
+            );
+          },
         );
-        final history = ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        final historyList = ListView(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 32),
           children: [
             closedAsync.when(
               loading: () => const Padding(
@@ -266,31 +299,44 @@ class _CashClosePanelState extends ConsumerState<CashClosePanel> {
             ),
           ],
         );
+        final history = Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: historyList,
+          ),
+        );
         return AbsorbPointer(
           absorbing: _busy,
           child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.today_outlined),
-                        label: Text('Hoy'),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(
+                            value: false,
+                            icon: Icon(Icons.today_outlined),
+                            label: Text('Hoy'),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            icon: Icon(Icons.history),
+                            label: Text('Historial'),
+                          ),
+                        ],
+                        selected: {_showHistory},
+                        onSelectionChanged: (v) =>
+                            setState(() => _showHistory = v.first),
                       ),
-                      ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.history),
-                        label: Text('Historial'),
-                      ),
-                    ],
-                    selected: {_showHistory},
-                    onSelectionChanged: (v) =>
-                        setState(() => _showHistory = v.first),
+                    ),
                   ),
                 ),
               ),
@@ -506,9 +552,8 @@ class _TodayOutflows extends ConsumerWidget {
     final range = ExpensesDateRange(start: startOfDay(day), end: endOfDay(day));
     final list = ref.watch(expensesByRangeProvider(range)).valueOrNull;
     if (list == null) return const SizedBox.shrink();
-    num total(ExpenseKind k) => list
-        .where((e) => e.kind == k)
-        .fold<num>(0, (a, e) => a + e.amount);
+    num total(ExpenseKind k) =>
+        list.where((e) => e.kind == k).fold<num>(0, (a, e) => a + e.amount);
     final theme = Theme.of(context);
     Widget row(String label, num v) => Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -749,14 +794,17 @@ class _ClosedHistoryState extends State<_ClosedHistory> {
             message: 'Prueba con otra búsqueda o quita los filtros.',
           )
         else
-          Card(
-            child: Column(
-              children: [
-                for (var i = 0; i < filtered.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _ClosedTile(shift: filtered[i]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < filtered.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _ClosedTile(shift: filtered[i]),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
       ],

@@ -148,6 +148,7 @@ class ProfitReport {
     required this.cogs,
     required this.lossAmount,
     required this.expensesTotal,
+    required this.paymentsTotal,
     required this.byMaterial,
     required this.byClient,
     required this.bySale,
@@ -159,6 +160,9 @@ class ProfitReport {
   final num cogs;
   final num lossAmount;
   final num expensesTotal;
+
+  /// Pagos (otra salida de plata, aparte de los gastos de bodega).
+  final num paymentsTotal;
   final List<MaterialProfitRow> byMaterial;
   final List<ClientProfitRow> byClient;
   final List<SaleProfitRow> bySale;
@@ -167,10 +171,11 @@ class ProfitReport {
   num get uncoveredRevenue => revenue - coveredRevenue;
 
   /// Fracción (0–1) de las ventas que tienen costo cargado.
-  double get coverage => revenue <= 0 ? 1 : (coveredRevenue / revenue).toDouble();
+  double get coverage =>
+      revenue <= 0 ? 1 : (coveredRevenue / revenue).toDouble();
 
   num get grossProfit => coveredRevenue - cogs;
-  num get netProfit => grossProfit - expensesTotal - lossAmount;
+  num get netProfit => grossProfit - expensesTotal - paymentsTotal - lossAmount;
   num? get grossMargin =>
       coveredRevenue > 0 ? grossProfit / coveredRevenue : null;
 
@@ -198,7 +203,8 @@ class ProfitReport {
       num saleCost = 0;
       num saleCovered = 0;
       for (final item in s.items) {
-        final unit = avg.unitCost(item.material, item.materialVariant, item.unit);
+        final unit =
+            avg.unitCost(item.material, item.materialVariant, item.unit);
         final key = '${item.displayLabel}|${item.unit}';
         final acc = materials.putIfAbsent(
           key,
@@ -229,8 +235,9 @@ class ProfitReport {
 
     final stockAcc = <String, _StockAcc>{};
     for (final e in allEntries) {
-      final label =
-          e.materialVariant != null ? '${e.material} · ${e.materialVariant}' : e.material;
+      final label = e.materialVariant != null
+          ? '${e.material} · ${e.materialVariant}'
+          : e.material;
       final acc = stockAcc.putIfAbsent(
         '$label|${e.unit}',
         () => _StockAcc(
@@ -251,39 +258,50 @@ class ProfitReport {
       coveredRevenue: covered,
       cogs: cogs,
       lossAmount: loss,
-      expensesTotal: expenses.fold<num>(0, (a, e) => a + e.amount),
+      expensesTotal: expenses
+          .where((e) => e.kind == ExpenseKind.expense)
+          .fold<num>(0, (a, e) => a + e.amount),
+      paymentsTotal: expenses
+          .where((e) => e.kind == ExpenseKind.payment)
+          .fold<num>(0, (a, e) => a + e.amount),
       byMaterial: (materials.values
-              .map((m) => MaterialProfitRow(
-                    label: m.label,
-                    unit: m.unit,
-                    quantity: m.quantity,
-                    revenue: m.revenue,
-                    cost: m.cost,
-                    coveredRevenue: m.covered,
-                    hasCost: m.hasCost,
-                  ),)
-              .toList()
-            ..sort((a, b) => b.revenue.compareTo(a.revenue))),
+          .map(
+            (m) => MaterialProfitRow(
+              label: m.label,
+              unit: m.unit,
+              quantity: m.quantity,
+              revenue: m.revenue,
+              cost: m.cost,
+              coveredRevenue: m.covered,
+              hasCost: m.hasCost,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.revenue.compareTo(a.revenue))),
       byClient: (clients.values
-              .map((c) => ClientProfitRow(
-                    name: c.name,
-                    revenue: c.revenue,
-                    profit: c.profit,
-                    salesCount: c.count,
-                  ),)
-              .toList()
-            ..sort((a, b) => b.revenue.compareTo(a.revenue))),
+          .map(
+            (c) => ClientProfitRow(
+              name: c.name,
+              revenue: c.revenue,
+              profit: c.profit,
+              salesCount: c.count,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.revenue.compareTo(a.revenue))),
       bySale: saleRows..sort((a, b) => b.sale.date.compareTo(a.sale.date)),
       stock: (stockAcc.values
-              .map((s) => StockRow(
-                    label: s.label,
-                    unit: s.unit,
-                    inQty: s.inQty,
-                    outQty: s.outQty,
-                    unitCost: s.unitCost,
-                  ),)
-              .toList()
-            ..sort((a, b) => a.label.compareTo(b.label))),
+          .map(
+            (s) => StockRow(
+              label: s.label,
+              unit: s.unit,
+              inQty: s.inQty,
+              outQty: s.outQty,
+              unitCost: s.unitCost,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => a.label.compareTo(b.label))),
     );
   }
 }

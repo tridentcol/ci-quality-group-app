@@ -127,18 +127,37 @@ class AdminShell extends ConsumerWidget {
         if (constraints.maxWidth >= 700) {
           // Wide o tablet: rail persistente a la izquierda.
           final extended = constraints.maxWidth >= 1100;
+          // El menú se pinta DESPUÉS del contenido: si va antes, el Scaffold
+          // de la pantalla bloquea sus nodos y el lector de pantalla y el
+          // teclado no llegan al menú.
+          final railWidth = extended ? 220.0 : 80.0;
           return Scaffold(
-            body: Row(
+            body: Stack(
               children: [
-                _AdminRail(
-                  items: _navItems,
-                  selectedIndex: _selectedIndex,
-                  onSelected: (i) => _go(context, i),
-                  extended: extended,
-                  onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+                Positioned.fill(
+                  left: railWidth + 1,
+                  child: child,
                 ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: child),
+                Positioned(
+                  left: railWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: 1,
+                  child: const VerticalDivider(width: 1, thickness: 1),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: railWidth,
+                  child: _AdminRail(
+                    items: _navItems,
+                    selectedIndex: _selectedIndex,
+                    onSelected: (i) => _go(context, i),
+                    extended: extended,
+                    onSignOut: () => ref.read(authRepositoryProvider).signOut(),
+                  ),
+                ),
               ],
             ),
           );
@@ -381,37 +400,44 @@ class _RailItem extends StatelessWidget {
         : Colors.transparent;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: bg,
           borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: extended ? 12 : 8,
-              vertical: 12,
-            ),
-            child: Row(
-              mainAxisAlignment:
-                  extended ? MainAxisAlignment.start : MainAxisAlignment.center,
-              children: [
-                Icon(item.icon, color: color, size: 22),
-                if (extended) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: color,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.normal,
+          child: Tooltip(
+            message: extended ? '' : item.label,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: extended ? 12 : 8,
+                  vertical: 13,
+                ),
+                child: Row(
+                  mainAxisAlignment: extended
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    Icon(item.icon, color: color, size: 22),
+                    if (extended) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: color,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ],
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

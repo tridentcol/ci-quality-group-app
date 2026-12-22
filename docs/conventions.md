@@ -296,3 +296,12 @@ la protagonista, abre directo en el buscador (`SearchFilterHeader`).
   420, 760 y escritorio; que no se corte ni se solape nada; zonas táctiles ≥ 48 dp;
   contraste; navegación con teclado (Tab/Enter); nombres de lector de pantalla
   completos; y recorrer el flujo real con datos inventados en el emulador.
+- **Pantalla ancha (≥ 900 px):** no dejar listas largas y angostas con vacío a los lados.
+  Las listas de tarjetas usan `AdaptiveCardList` / `SliverAdaptiveCards`
+  (`shared/widgets/adaptive_cards.dart`: 1 columna en celular, 2 o 3 según el ancho); los
+  selectores de vista usan `ViewSwitcher` (ancho cómodo, a la izquierda); las pantallas con
+  resumen + detalle se parten en dos columnas con `LayoutBuilder`. El contenido de listas se
+  limita a 1280 px y los formularios y detalles a 760 px (línea de lectura).
+- **Menús laterales y lectores de pantalla:** en un `Row` con un `Scaffold` hijo, el menú debe
+  pintarse después del contenido (`Stack`); si no, el Scaffold bloquea sus nodos de
+  accesibilidad. Los menús compactos solo con iconos llevan `Tooltip` con el nombre.

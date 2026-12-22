@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -72,7 +73,7 @@ class _AdminMetricsScreenState extends ConsumerState<AdminMetricsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: SizedBox(
               width: double.infinity,
-              child: SegmentedButton<_MetricsView>(
+              child: ViewSwitcher<_MetricsView>(
                 segments: const [
                   ButtonSegment(
                     value: _MetricsView.sales,
@@ -1255,6 +1256,11 @@ class _ExpensesSummaryCard extends ConsumerWidget {
             ),
             data: (expenses) {
               final total = expenses.fold<num>(0, (sum, e) => sum + e.amount);
+              num sumOf(ExpenseKind k) => expenses
+                  .where((e) => e.kind == k)
+                  .fold<num>(0, (sum, e) => sum + e.amount);
+              final gastos = sumOf(ExpenseKind.expense);
+              final pagos = sumOf(ExpenseKind.payment);
               return Row(
                 children: [
                   Icon(
@@ -1267,13 +1273,12 @@ class _ExpensesSummaryCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Gastos del rango',
+                          'Gastos y pagos del rango',
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${expenses.length} '
-                          '${expenses.length == 1 ? 'gasto' : 'gastos'}',
+                          'Gastos ${formatCop(gastos)} · Pagos ${formatCop(pagos)}',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],

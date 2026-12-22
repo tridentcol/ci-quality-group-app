@@ -132,7 +132,7 @@ class ThemeModeRailButton extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: extended ? 12 : 8,
-                vertical: 12,
+                vertical: 13,
               ),
               child: Row(
                 mainAxisAlignment: extended

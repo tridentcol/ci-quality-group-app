@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -175,7 +176,7 @@ class _AuditorDashboardScreenState
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 child: SizedBox(
                   width: double.infinity,
-                  child: SegmentedButton<bool>(
+                  child: ViewSwitcher<bool>(
                     showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
