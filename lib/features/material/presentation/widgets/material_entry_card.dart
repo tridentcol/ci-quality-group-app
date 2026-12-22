@@ -74,6 +74,7 @@ class MaterialEntryCard extends StatelessWidget {
                     Text(
                       '${entry.consecutive} · ${entry.counterpartyName}',
                       style: theme.textTheme.titleSmall,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),

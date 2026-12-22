@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/two_fields.dart';
+import '../../../shared/widgets/view_switcher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -559,7 +561,9 @@ class _Metric extends StatelessWidget {
           value,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
-            color: emphasized ? (emphasizedColor ?? theme.colorScheme.error) : null,
+            color: emphasized
+                ? (emphasizedColor ?? theme.colorScheme.error)
+                : null,
           ),
         ),
       ],
@@ -579,8 +583,10 @@ class _FinancialPill extends StatelessWidget {
           theme.colorScheme.onSurface.withValues(alpha: 0.72),
           'Pendiente',
         ),
-      SaleFinancialStatus.partiallyPaid =>
-        (const Color(0xFFE6A100), 'Pago parcial'),
+      SaleFinancialStatus.partiallyPaid => (
+          const Color(0xFFE6A100),
+          'Pago parcial'
+        ),
       SaleFinancialStatus.paid => (const Color(0xFF2E7D32), 'Pagada'),
       SaleFinancialStatus.lost => (theme.colorScheme.error, 'Pérdida'),
     };
@@ -691,10 +697,8 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
           return;
         }
       case _PayMode.mixed:
-        final c =
-            num.tryParse(_cashCtrl.text.replaceAll(',', '.').trim());
-        final t =
-            num.tryParse(_transferCtrl.text.replaceAll(',', '.').trim());
+        final c = num.tryParse(_cashCtrl.text.replaceAll(',', '.').trim());
+        final t = num.tryParse(_transferCtrl.text.replaceAll(',', '.').trim());
         if (c == null || t == null || c < 0 || t < 0) {
           setState(() {
             _error = 'Ingresá los montos en efectivo y por transferencia.';
@@ -732,9 +736,8 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
             transferAmount: transfer,
             transferDestination: destination,
             payerName: _payerName,
-            notes: _notesCtrl.text.trim().isEmpty
-                ? null
-                : _notesCtrl.text.trim(),
+            notes:
+                _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
             actor: widget.actor,
           );
       if (mounted) {
@@ -805,7 +808,8 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
                   );
                 }),
                 icon: const Icon(Icons.done_all_outlined, size: 18),
-                label: Text('Cobrar saldo completo (${formatCop(outstanding)})'),
+                label:
+                    Text('Cobrar saldo completo (${formatCop(outstanding)})'),
               ),
             ),
           if (overpay) ...[
@@ -815,7 +819,7 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: SegmentedButton<_PayMode>(
+            child: ViewSwitcher<_PayMode>(
               segments: const [
                 ButtonSegment(value: _PayMode.cash, label: Text('Efectivo')),
                 ButtonSegment(
@@ -842,7 +846,7 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
           ),
           if (_mode == _PayMode.mixed) ...[
             const SizedBox(height: 12),
-            Row(
+            TwoFields(
               children: [
                 Expanded(
                   child: TextField(
@@ -859,7 +863,6 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _transferCtrl,
@@ -918,8 +921,7 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed:
-                      _saving ? null : () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text('Cancelar'),
                 ),
               ),
@@ -1088,7 +1090,6 @@ Future<String?> _askReasonDialog(
   );
 }
 
-
 /// Chip que distingue un payment creado por sales bajo delegación caja
 /// del flujo normal de abonos del cajero. Mismo naranja del banner.
 class _DelegationPaymentChip extends StatelessWidget {
@@ -1109,7 +1110,7 @@ class _DelegationPaymentChip extends StatelessWidget {
         style: TextStyle(
           color: accent,
           fontWeight: FontWeight.w600,
-          fontSize: 10.5,
+          fontSize: 12,
         ),
       ),
     );

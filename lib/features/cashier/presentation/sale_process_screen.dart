@@ -603,26 +603,29 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final labelText = Text(
+      label,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+      ),
+    );
+    final valueText = Text(value, style: theme.textTheme.bodyMedium);
+    // Con letra grande la etiqueta se partía a mitad de palabra: se apila.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 18;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
-              ),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [labelText, valueText],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 2, child: labelText),
+                Expanded(flex: 3, child: valueText),
+              ],
             ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(value, style: theme.textTheme.bodyMedium),
-          ),
-        ],
-      ),
     );
   }
 }

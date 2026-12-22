@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/two_fields.dart';
+import '../../../../shared/widgets/view_switcher.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/utils/money.dart';
@@ -26,8 +28,7 @@ class DelegationPaymentDraft {
   /// distinguir "sales dejó la sección vacía" (válido, no se crea
   /// payment) vs "sales puso plata pero falta destino/quién recibe"
   /// (inválido).
-  bool get isEmpty =>
-      ((cashAmount ?? 0) == 0) && ((transferAmount ?? 0) == 0);
+  bool get isEmpty => ((cashAmount ?? 0) == 0) && ((transferAmount ?? 0) == 0);
 
   num get total => (cashAmount ?? 0) + (transferAmount ?? 0);
 
@@ -199,9 +200,10 @@ class SalePaymentSectionState extends State<SalePaymentSection> {
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                child: SegmentedButton<_PayMode>(
+                child: ViewSwitcher<_PayMode>(
                   segments: const [
-                    ButtonSegment(value: _PayMode.cash, label: Text('Efectivo')),
+                    ButtonSegment(
+                        value: _PayMode.cash, label: Text('Efectivo'),),
                     ButtonSegment(
                       value: _PayMode.transfer,
                       label: Text('Transferencia'),
@@ -245,16 +247,18 @@ class SalePaymentSectionState extends State<SalePaymentSection> {
                   ),
                 )
               else
-                Row(
+                TwoFields(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _cashCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,),
+                          decimal: true,
+                        ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),),
+                            RegExp(r'[0-9.,]'),
+                          ),
                         ],
                         decoration: const InputDecoration(
                           labelText: 'Efectivo',
@@ -263,15 +267,16 @@ class SalePaymentSectionState extends State<SalePaymentSection> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: _transferCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,),
+                          decimal: true,
+                        ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),),
+                            RegExp(r'[0-9.,]'),
+                          ),
                         ],
                         decoration: const InputDecoration(
                           labelText: 'Transferencia',

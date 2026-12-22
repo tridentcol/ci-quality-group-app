@@ -531,32 +531,30 @@ class _DebtsTab extends StatelessWidget {
         )
         .fold<num>(0, (a, s) => a + s.outstandingBalance);
 
-    return Column(
-      children: [
-        _DebtsSummary(
-          total: receivables.fold<num>(0, (a, s) => a + s.outstandingBalance),
-          count: receivables.length,
-          overdueTotal: overdueTotal,
-          overdueCount: overdueCount,
-        ),
-        if (overdueCount > 0)
-          _OverdueBanner(
-            count: overdueCount,
-            onlyOverdue: onlyOverdue,
-            onToggle: onOverdueToggled,
+    return AdaptiveCardList(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
+      header: Column(
+        children: [
+          _DebtsSummary(
+            total: receivables.fold<num>(0, (a, s) => a + s.outstandingBalance),
+            count: receivables.length,
+            overdueTotal: overdueTotal,
+            overdueCount: overdueCount,
           ),
-        _DebtsToolbar(sort: sort, onChanged: onSortChanged),
-        Expanded(
-          child: AdaptiveCardList(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
-            itemCount: visible.length,
-            itemBuilder: (context, i) => _CashierSaleCard(
-              sale: visible[i],
-              onTap: () => context.push('/cashier/${visible[i].id}'),
+          if (overdueCount > 0)
+            _OverdueBanner(
+              count: overdueCount,
+              onlyOverdue: onlyOverdue,
+              onToggle: onOverdueToggled,
             ),
-          ),
-        ),
-      ],
+          _DebtsToolbar(sort: sort, onChanged: onSortChanged),
+        ],
+      ),
+      itemCount: visible.length,
+      itemBuilder: (context, i) => _CashierSaleCard(
+        sale: visible[i],
+        onTap: () => context.push('/cashier/${visible[i].id}'),
+      ),
     );
   }
 }
@@ -1060,7 +1058,7 @@ class _DelegationPrepaidChip extends StatelessWidget {
                 style: const TextStyle(
                   color: accent,
                   fontWeight: FontWeight.w600,
-                  fontSize: 10.5,
+                  fontSize: 12,
                 ),
               ),
             ],
@@ -1078,8 +1076,11 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // En modo oscuro el color base queda muy opaco sobre el fondo: se aclara.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = dark ? Color.lerp(color, Colors.white, 0.55)! : color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(999),
@@ -1088,9 +1089,9 @@ class _Pill extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontWeight: FontWeight.w600,
-          fontSize: 10.5,
+          fontSize: 12,
         ),
       ),
     );

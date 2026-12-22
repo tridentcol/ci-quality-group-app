@@ -305,3 +305,7 @@ la protagonista, abre directo en el buscador (`SearchFilterHeader`).
 - **Menús laterales y lectores de pantalla:** en un `Row` con un `Scaffold` hijo, el menú debe
   pintarse después del contenido (`Stack`); si no, el Scaffold bloquea sus nodos de
   accesibilidad. Los menús compactos solo con iconos llevan `Tooltip` con el nombre.
+- **Letra grande (150 %):** una cabecera fija con filtros y totales no puede ocupar media
+  pantalla: va dentro del scroll (`AdaptiveCardList(header: …)` o un `CustomScrollView`). Dos campos
+  lado a lado usan `TwoFields`; los selectores de vista usan `ViewSwitcher`, que pasa a fichas
+  cuando el texto es grande; las filas etiqueta/valor se apilan. Nada de texto fijo menor a 12 px.

@@ -29,7 +29,9 @@ class StatePill extends StatelessWidget {
     final (color, label) = _styleFor(state, theme);
     final padH = compact ? 6.0 : 10.0;
     final padV = compact ? 2.0 : 4.0;
-    final fontSize = compact ? 10.5 : 12.0;
+    final fontSize = compact ? 12.0 : 13.0;
+    final dark = theme.brightness == Brightness.dark;
+    final textColor = dark ? Color.lerp(color, Colors.white, 0.55)! : color;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
       decoration: BoxDecoration(
@@ -40,7 +42,7 @@ class StatePill extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontWeight: FontWeight.w600,
           fontSize: fontSize,
         ),

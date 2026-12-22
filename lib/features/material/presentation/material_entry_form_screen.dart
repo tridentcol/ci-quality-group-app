@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/two_fields.dart';
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -365,8 +366,7 @@ class _MaterialEntryFormScreenState
                 ),
                 const SizedBox(height: 16),
                 const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                TwoFields(
                   children: [
                     Expanded(
                       flex: 2,
@@ -375,7 +375,8 @@ class _MaterialEntryFormScreenState
                         decoration:
                             const InputDecoration(labelText: 'Cantidad *'),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,),
+                          decimal: true,
+                        ),
                         validator: (v) {
                           final n = _parseQuantity(v ?? '');
                           if (n == null || n <= 0) return 'Valor inválido.';
@@ -383,7 +384,6 @@ class _MaterialEntryFormScreenState
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
                     Expanded(
                       flex: 3,
                       child: MasterListField(
@@ -417,7 +417,8 @@ class _MaterialEntryFormScreenState
                   Row(
                     children: [
                       _ExistingPhotoThumb(
-                          url: widget.editingEntry!.materialPhotoUrl,),
+                        url: widget.editingEntry!.materialPhotoUrl,
+                      ),
                       if (widget.editingEntry!.originPhotoUrl != null) ...[
                         const SizedBox(width: 8),
                         _ExistingPhotoThumb(
@@ -436,52 +437,54 @@ class _MaterialEntryFormScreenState
                 const SizedBox(height: 16),
                 _OptionalGroup(
                   children: [
-                MasterListField(
-                  listId: 'lamina_brands',
-                  label: 'Tipo (opcional)',
-                  parent: _material,
-                  initialValue: _materialVariant,
-                  onChanged: (v) => setState(() => _materialVariant = v),
-                ),
-                const SizedBox(height: 16),
+                    MasterListField(
+                      listId: 'lamina_brands',
+                      label: 'Tipo (opcional)',
+                      parent: _material,
+                      initialValue: _materialVariant,
+                      onChanged: (v) => setState(() => _materialVariant = v),
+                    ),
                     const SizedBox(height: 16),
-                if (_showCostField) ...[
-                  const SizedBox(height: 16),
-                  _buildCostField(),
-                ],
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _originDescriptionCtrl,
-                  decoration: InputDecoration(
-                    labelText:
-                        _isIngreso ? 'Origen (opcional)' : 'Destino (opcional)',
-                    hintText: _isIngreso
-                        ? 'Ej. Barranquilla — Recicladora XYZ'
-                        : 'Ej. Cartagena — Recicladora XYZ',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _vehicleRefCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Vehículo / vagón (opcional)',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _notesCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Notas (opcional)'),
-                  maxLines: 3,
-                ),
+                    const SizedBox(height: 16),
+                    if (_showCostField) ...[
+                      const SizedBox(height: 16),
+                      _buildCostField(),
+                    ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _originDescriptionCtrl,
+                      decoration: InputDecoration(
+                        labelText: _isIngreso
+                            ? 'Origen (opcional)'
+                            : 'Destino (opcional)',
+                        hintText: _isIngreso
+                            ? 'Ej. Barranquilla — Recicladora XYZ'
+                            : 'Ej. Cartagena — Recicladora XYZ',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _vehicleRefCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehículo / vagón (opcional)',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _notesCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'Notas (opcional)'),
+                      maxLines: 3,
+                    ),
                     if (!_isEditing) ...[
-                    const SizedBox(height: 16),
-                  PhotoPickerField(
-                    label: _isIngreso
-                        ? 'Foto de procedencia (opcional)'
-                        : 'Foto de destino (opcional)',
-                    onChanged: (bytes) => setState(() => _originPhoto = bytes),
-                  ),
+                      const SizedBox(height: 16),
+                      PhotoPickerField(
+                        label: _isIngreso
+                            ? 'Foto de procedencia (opcional)'
+                            : 'Foto de destino (opcional)',
+                        onChanged: (bytes) =>
+                            setState(() => _originPhoto = bytes),
+                      ),
                     ],
                   ],
                 ),

@@ -322,12 +322,14 @@ class _TodayHeader extends StatelessWidget {
                 ?.copyWith(color: onPrimary.withValues(alpha: 0.75)),
           ),
           const SizedBox(height: 12),
-          Row(
+          // Wrap: con letra grande o pantalla angosta los tres contadores bajan
+          // de renglón en vez de cortarse.
+          Wrap(
+            spacing: 28,
+            runSpacing: 8,
             children: [
               _Stat(label: 'Abiertos', value: '$open', color: onPrimary),
-              const SizedBox(width: 28),
               _Stat(label: 'Cerrados', value: '$closed', color: onPrimary),
-              const SizedBox(width: 28),
               _Stat(
                 label: 'Sin marcar',
                 value: '$pending',

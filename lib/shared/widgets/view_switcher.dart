@@ -19,6 +19,26 @@ class ViewSwitcher<T extends Object> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Con letra grande los botones unidos parten las palabras a la mitad
+    // ("Efecti-vo"): se muestran como fichas que bajan de renglón.
+    if (MediaQuery.textScalerOf(context).scale(14) > 18) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final s in segments)
+              ChoiceChip(
+                avatar: s.icon,
+                label: s.label ?? const SizedBox.shrink(),
+                selected: selected.contains(s.value),
+                onSelected: (_) => onSelectionChanged({s.value}),
+              ),
+          ],
+        ),
+      );
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(

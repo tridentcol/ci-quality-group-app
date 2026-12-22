@@ -111,7 +111,7 @@ class SaleCard extends StatelessWidget {
                 Text(
                   sale.providerName,
                   style: theme.textTheme.titleMedium,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
@@ -122,45 +122,48 @@ class SaleCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                // Wrap: con letra grande o pantalla angosta los datos bajan de
+                // renglón en vez de partir "60.000 $" en dos líneas.
+                Wrap(
+                  spacing: 24,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.end,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cantidad',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.72),
-                            ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Cantidad',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.72),
                           ),
-                          Text(
-                            _quantityLabel(sale),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
+                        ),
+                        Text(
+                          _quantityLabel(sale),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Total',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.72),
-                            ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Total',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.72),
                           ),
-                          Text(
-                            formatCop(sale.totalValue),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                            ),
+                        ),
+                        Text(
+                          formatCop(sale.totalValue),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.primary,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                     if (sale.paymentMethod.isNotEmpty)
                       Container(
@@ -266,7 +269,7 @@ class _DelegationBadge extends StatelessWidget {
             style: TextStyle(
               color: accent,
               fontWeight: FontWeight.w600,
-              fontSize: 10,
+              fontSize: 12,
             ),
           ),
         ],

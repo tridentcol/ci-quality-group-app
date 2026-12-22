@@ -45,11 +45,17 @@ Widget _rowOfCards({
 }
 
 /// Lista de tarjetas que pasa de 1 a 2 o 3 columnas según el ancho.
+///
+/// Con [header], esa cabecera (filtros, totales…) se desplaza junto con la
+/// lista: con letra grande o pantalla chica una cabecera fija se comería la
+/// pantalla. La cabecera trae su propio margen horizontal; [padding] aplica
+/// solo a las tarjetas.
 class AdaptiveCardList extends StatelessWidget {
   const AdaptiveCardList({
     super.key,
     required this.itemCount,
     required this.itemBuilder,
+    this.header,
     this.padding = EdgeInsets.zero,
     this.physics,
     this.spacing = 10,
@@ -58,6 +64,7 @@ class AdaptiveCardList extends StatelessWidget {
 
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
+  final Widget? header;
   final EdgeInsets padding;
   final ScrollPhysics? physics;
   final double spacing;
@@ -72,29 +79,31 @@ class AdaptiveCardList extends StatelessWidget {
           minCardWidth: minCardWidth,
           spacing: spacing,
         );
-        if (columns == 1) {
-          return ListView.separated(
-            physics: physics,
-            padding: padding,
-            itemCount: itemCount,
-            separatorBuilder: (_, __) => SizedBox(height: spacing),
-            itemBuilder: itemBuilder,
-          );
-        }
         final rows = (itemCount / columns).ceil();
+        final offset = header == null ? 0 : 1;
+        final side = EdgeInsets.symmetric(horizontal: padding.left);
         return ListView.separated(
           physics: physics,
-          padding: padding,
-          itemCount: rows,
+          padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom),
+          itemCount: rows + offset,
           separatorBuilder: (_, __) => SizedBox(height: spacing),
-          itemBuilder: (context, row) => _rowOfCards(
-            row: row,
-            columns: columns,
-            itemCount: itemCount,
-            spacing: spacing,
-            itemBuilder: itemBuilder,
-            context: context,
-          ),
+          itemBuilder: (context, i) {
+            if (header != null && i == 0) return header!;
+            final row = i - offset;
+            return Padding(
+              padding: side,
+              child: columns == 1
+                  ? itemBuilder(context, row)
+                  : _rowOfCards(
+                      row: row,
+                      columns: columns,
+                      itemCount: itemCount,
+                      spacing: spacing,
+                      itemBuilder: itemBuilder,
+                      context: context,
+                    ),
+            );
+          },
         );
       },
     );

@@ -126,170 +126,195 @@ class _ExpensesListScreenState extends ConsumerState<ExpensesListScreen> {
       ),
       body: CenteredContent(
         maxWidth: 1280,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SizedBox(
-                width: double.infinity,
-                child: ViewSwitcher<ExpenseKind>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final k in ExpenseKind.values)
-                      ButtonSegment(value: k, label: Text(k.plural)),
+        child: RefreshIndicator(
+          onRefresh: () async => ref.invalidate(expensesByRangeProvider(range)),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ViewSwitcher<ExpenseKind>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final k in ExpenseKind.values)
+                              ButtonSegment(value: k, label: Text(k.plural)),
+                          ],
+                          selected: {_kind},
+                          onSelectionChanged: (v) => setState(() {
+                            _kind = v.first;
+                            _filters = const ExpenseFilters();
+                          }),
+                        ),
+                      ),
+                    ),
+                    HeroBanner(
+                      title: 'Total del rango',
+                      primaryValue: formatCop(total),
+                      secondary:
+                          '${expenses.length} ${expenses.length == 1 ? noun : nouns}',
+                      icon: Icons.receipt_long_outlined,
+                    ),
+                    RangeFilterBar(
+                      start: _start,
+                      end: _end,
+                      onChanged: (r) => setState(() {
+                        _start = r.start;
+                        _end = r.end;
+                      }),
+                    ),
+                    SearchFilterHeader(
+                      hint: 'Buscar en $nouns…',
+                      query: _filters.query,
+                      onQueryChanged: (q) => setState(
+                          () => _filters = _filters.copyWith(query: q),),
+                      activeCount: _filters.activeCount,
+                      active: [
+                        if (_filters.category != null)
+                          ActiveFilter(
+                            label: 'Categoría: ${_filters.category}',
+                            onRemove: () => setState(
+                              () => _filters =
+                                  _filters.copyWith(clearCategory: true),
+                            ),
+                          ),
+                        if (_filters.paidBy != null)
+                          ActiveFilter(
+                            label: 'Pagó: ${_filters.paidBy}',
+                            onRemove: () => setState(
+                              () => _filters =
+                                  _filters.copyWith(clearPaidBy: true),
+                            ),
+                          ),
+                        if (_filters.photo != PhotoFilter.all)
+                          ActiveFilter(
+                            label: _filters.photo.label,
+                            onRemove: () => setState(
+                              () => _filters =
+                                  _filters.copyWith(photo: PhotoFilter.all),
+                            ),
+                          ),
+                        if (_filters.minAmount != null ||
+                            _filters.maxAmount != null)
+                          ActiveFilter(
+                            label: 'Valor ${_filters.minAmount == null ? '' : 'desde ${formatCop(_filters.minAmount!)} '}'
+                                    '${_filters.maxAmount == null ? '' : 'hasta ${formatCop(_filters.maxAmount!)}'}'
+                                .trim(),
+                            onRemove: () => setState(
+                              () => _filters = _filters.copyWith(
+                                clearMinAmount: true,
+                                clearMaxAmount: true,
+                              ),
+                            ),
+                          ),
+                      ],
+                      onOpenFilters: () async {
+                        final r = await showExpenseFilterSheet(
+                          context,
+                          initial: _filters,
+                          expenses: all,
+                        );
+                        if (r != null) setState(() => _filters = r);
+                      },
+                      onClearAll: () =>
+                          setState(() => _filters = const ExpenseFilters()),
+                      summary: '${expenses.length} '
+                          '${expenses.length == 1 ? noun : nouns} · ${formatCop(total)}',
+                      quick: withoutPhoto == 0 &&
+                              _filters.photo == PhotoFilter.all
+                          ? null
+                          : Semantics(
+                              button: true,
+                              selected:
+                                  _filters.photo == PhotoFilter.withoutPhoto,
+                              label: 'Sin foto del soporte, $withoutPhoto '
+                                  '${withoutPhoto == 1 ? noun : nouns}',
+                              excludeSemantics: true,
+                              onTap: () => setState(
+                                () => _filters = _filters.copyWith(
+                                  photo:
+                                      _filters.photo == PhotoFilter.withoutPhoto
+                                          ? PhotoFilter.all
+                                          : PhotoFilter.withoutPhoto,
+                                ),
+                              ),
+                              child: FilterChip(
+                                avatar: const Icon(
+                                    Icons.no_photography_outlined,
+                                    size: 18,),
+                                label: Text('Sin foto ($withoutPhoto)'),
+                                selected:
+                                    _filters.photo == PhotoFilter.withoutPhoto,
+                                onSelected: (on) => setState(
+                                  () => _filters = _filters.copyWith(
+                                    photo: on
+                                        ? PhotoFilter.withoutPhoto
+                                        : PhotoFilter.all,
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
                   ],
-                  selected: {_kind},
-                  onSelectionChanged: (v) => setState(() {
-                    _kind = v.first;
-                    _filters = const ExpenseFilters();
-                  }),
                 ),
               ),
-            ),
-            HeroBanner(
-              title: 'Total del rango',
-              primaryValue: formatCop(total),
-              secondary:
-                  '${expenses.length} ${expenses.length == 1 ? noun : nouns}',
-              icon: Icons.receipt_long_outlined,
-            ),
-            RangeFilterBar(
-              start: _start,
-              end: _end,
-              onChanged: (r) => setState(() {
-                _start = r.start;
-                _end = r.end;
-              }),
-            ),
-            SearchFilterHeader(
-              hint: 'Buscar en $nouns…',
-              query: _filters.query,
-              onQueryChanged: (q) =>
-                  setState(() => _filters = _filters.copyWith(query: q)),
-              activeCount: _filters.activeCount,
-              active: [
-                if (_filters.category != null)
-                  ActiveFilter(
-                    label: 'Categoría: ${_filters.category}',
-                    onRemove: () => setState(
-                      () => _filters = _filters.copyWith(clearCategory: true),
+              ...expensesAsync.when(
+                loading: () => [
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: SkeletonList(),
+                  ),
+                ],
+                error: (e, _) => [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: AppErrorView(
+                      error: e,
+                      onRetry: () =>
+                          ref.invalidate(expensesByRangeProvider(range)),
                     ),
                   ),
-                if (_filters.paidBy != null)
-                  ActiveFilter(
-                    label: 'Pagó: ${_filters.paidBy}',
-                    onRemove: () => setState(
-                      () => _filters = _filters.copyWith(clearPaidBy: true),
-                    ),
-                  ),
-                if (_filters.photo != PhotoFilter.all)
-                  ActiveFilter(
-                    label: _filters.photo.label,
-                    onRemove: () => setState(
-                      () =>
-                          _filters = _filters.copyWith(photo: PhotoFilter.all),
-                    ),
-                  ),
-                if (_filters.minAmount != null || _filters.maxAmount != null)
-                  ActiveFilter(
-                    label: 'Valor ${_filters.minAmount == null ? '' : 'desde ${formatCop(_filters.minAmount!)} '}'
-                            '${_filters.maxAmount == null ? '' : 'hasta ${formatCop(_filters.maxAmount!)}'}'
-                        .trim(),
-                    onRemove: () => setState(
-                      () => _filters = _filters.copyWith(
-                        clearMinAmount: true,
-                        clearMaxAmount: true,
-                      ),
-                    ),
-                  ),
-              ],
-              onOpenFilters: () async {
-                final r = await showExpenseFilterSheet(
-                  context,
-                  initial: _filters,
-                  expenses: all,
-                );
-                if (r != null) setState(() => _filters = r);
-              },
-              onClearAll: () =>
-                  setState(() => _filters = const ExpenseFilters()),
-              summary: '${expenses.length} '
-                  '${expenses.length == 1 ? noun : nouns} · ${formatCop(total)}',
-              quick: withoutPhoto == 0 && _filters.photo == PhotoFilter.all
-                  ? null
-                  : Semantics(
-                      button: true,
-                      selected: _filters.photo == PhotoFilter.withoutPhoto,
-                      label: 'Sin foto del soporte, $withoutPhoto '
-                          '${withoutPhoto == 1 ? noun : nouns}',
-                      excludeSemantics: true,
-                      onTap: () => setState(
-                        () => _filters = _filters.copyWith(
-                          photo: _filters.photo == PhotoFilter.withoutPhoto
-                              ? PhotoFilter.all
-                              : PhotoFilter.withoutPhoto,
+                ],
+                data: (data) {
+                  final byKind = data.where((e) => e.kind == _kind).toList();
+                  final list = byKind.where(_filters.matches).toList();
+                  if (list.isEmpty) {
+                    return [
+                      SliverToBoxAdapter(
+                        child: EmptyState(
+                          icon: byKind.isEmpty
+                              ? Icons.receipt_long_outlined
+                              : Icons.search_off_outlined,
+                          title: byKind.isEmpty
+                              ? 'Sin $nouns en este rango'
+                              : 'Ningún $noun coincide',
+                          message: byKind.isEmpty
+                              ? 'Toca "Nuevo $noun" para registrar el primero.'
+                              : 'Prueba con otra palabra o quita algún filtro.',
                         ),
                       ),
-                      child: FilterChip(
-                        avatar:
-                            const Icon(Icons.no_photography_outlined, size: 18),
-                        label: Text('Sin foto ($withoutPhoto)'),
-                        selected: _filters.photo == PhotoFilter.withoutPhoto,
-                        onSelected: (on) => setState(
-                          () => _filters = _filters.copyWith(
-                            photo:
-                                on ? PhotoFilter.withoutPhoto : PhotoFilter.all,
-                          ),
-                        ),
-                      ),
-                    ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async =>
-                    ref.invalidate(expensesByRangeProvider(range)),
-                child: expensesAsync.when(
-                  loading: () => const SkeletonList(),
-                  error: (e, _) => AppErrorView(
-                    error: e,
-                    onRetry: () =>
-                        ref.invalidate(expensesByRangeProvider(range)),
-                  ),
-                  data: (data) {
-                    final byKind = data.where((e) => e.kind == _kind).toList();
-                    final list = byKind.where(_filters.matches).toList();
-                    if (list.isEmpty) {
-                      return ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          EmptyState(
-                            icon: byKind.isEmpty
-                                ? Icons.receipt_long_outlined
-                                : Icons.search_off_outlined,
-                            title: byKind.isEmpty
-                                ? 'Sin $nouns en este rango'
-                                : 'Ningún $noun coincide',
-                            message: byKind.isEmpty
-                                ? 'Toca "Nuevo $noun" para registrar el primero.'
-                                : 'Prueba con otra palabra o quita algún filtro.',
-                          ),
-                        ],
-                      );
-                    }
-                    return AdaptiveCardList(
-                      physics: const AlwaysScrollableScrollPhysics(),
+                    ];
+                  }
+                  return [
+                    SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) => ExpenseCard(
-                        expense: list[i],
-                        onTap: () => context.push('/expenses/${list[i].id}'),
+                      sliver: SliverAdaptiveCards(
+                        itemCount: list.length,
+                        itemBuilder: (context, i) => ExpenseCard(
+                          expense: list[i],
+                          onTap: () => context.push('/expenses/${list[i].id}'),
+                        ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ];
+                },
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

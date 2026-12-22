@@ -355,7 +355,7 @@ class _PayersSummaryCard extends StatelessWidget {
                               '${e.key + 1}',
                               style: TextStyle(
                                 color: theme.colorScheme.primary,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -458,7 +458,7 @@ class _CommissionAgentsSummaryCard extends StatelessWidget {
                                 '${e.key + 1}',
                                 style: TextStyle(
                                   color: theme.colorScheme.primary,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -923,7 +923,7 @@ class _HoursSection extends StatelessWidget {
                                   '${e.key + 1}',
                                   style: TextStyle(
                                     color: theme.colorScheme.primary,
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),

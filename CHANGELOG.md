@@ -16,6 +16,13 @@ celulares acepten la actualización sobre la versión anterior.
 - **Buscador de Caja:** a todo el ancho en celular; el rango de fechas pasa a un icono.
 - **Legibilidad:** textos de apoyo y etiquetas de la barra inferior más grandes.
 
+### Letra grande y detalles (tanda 3)
+- **Letra al 150 %:** se probó pantalla por pantalla. Los contadores de Horas bajan de renglón en vez de cortarse, el selector de forma de pago (Efectivo, Transferencia, Mixto) pasa a fichas legibles, y los campos Cantidad / Unidad y Efectivo / Transferencia se apilan.
+- **Listas con cabecera que se desplaza:** Gastos y Pagos, y la pestaña Deudas, ya no dejan media pantalla fija con filtros y totales: la cabecera sube junto con la lista.
+- **Tarjetas:** los nombres largos ocupan hasta dos renglones; en Ventas, el total ya no parte "60.000 $" en dos líneas.
+- **Detalle de venta y de proceso de caja:** con letra grande las etiquetas (p. ej. "Comisionista") se apilan sobre el dato en lugar de partirse.
+- **Etiquetas de estado:** texto de 12 px (antes 10) y más claro en modo oscuro.
+
 ### Pantalla ancha (tanda 2)
 - **Listas en columnas:** Caja, Ventas, Gastos, Material, Horas, Usuarios, Trabajadores y Listas maestras reparten las tarjetas en 2 o 3 columnas según el ancho.
 - **Cierre de caja:** "Hoy" con lo de hoy a un lado y las acciones al otro; el detalle del cierre con el resumen fijo a un lado y las secciones al otro; el acumulado con el resumen y la lista de deudas lado a lado.

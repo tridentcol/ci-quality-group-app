@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/two_fields.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -554,7 +555,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                   controller: _docNumberCtrl,
                   keyboardType: TextInputType.text,
                   decoration: const InputDecoration(
-                    labelText: 'Número de documento *',
+                    labelText: 'N.º de documento *',
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
                       ? 'Este campo es obligatorio.'
@@ -822,7 +823,7 @@ class _ItemSection extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 12),
-          _TwoFields(
+          TwoFields(
             children: [
               Expanded(
                 child: TextFormField(
@@ -1061,31 +1062,6 @@ class _SubmitBar extends StatelessWidget {
 
 /// Dos campos lado a lado; con letra grande pasan uno encima del otro para
 /// que las etiquetas no se corten.
-class _TwoFields extends StatelessWidget {
-  const _TwoFields({required this.children});
-
-  /// Exactamente dos `Expanded`.
-  final List<Expanded> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final big = MediaQuery.textScalerOf(context).scale(14) > 16.5;
-    if (!big) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [children[0], const SizedBox(width: 12), children[1]],
-      );
-    }
-    return Column(
-      children: [
-        children[0].child,
-        const SizedBox(height: 12),
-        children[1].child,
-      ],
-    );
-  }
-}
-
 /// Banner que aparece cuando la delegación se desactiva mientras el
 /// vendedor tenía datos de pago tipeados. Le avisa que si envía la
 /// venta ahora, los datos se descartan (no se guarda payment) y caja
