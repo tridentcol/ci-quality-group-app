@@ -247,13 +247,13 @@ mismo `DaySummary` con todo el detalle y permite descargar el PDF.
   todas las ventas por nombre normalizado (`ClientSummary`). El saldo por
   cobrar solo se muestra a caja y admin.
 - **Utilidad (solo admin):** `/admin/profit`. `ProfitReport` (motor puro,
-  `test/profit_report_test.dart`) calcula ventas procesadas − costo (cantidad ×
-  costo promedio ponderado de los ingresos con costo en `material_costs`) −
-  gastos − pérdidas de cartera, por material, cliente y venta, más las
-  existencias (ingresos − salidas). Lo vendido sin costo cargado se informa
-  aparte (`coverage`) en vez de inflar la utilidad; `/admin/profit/costs` lista
-  los ingresos sin costo para cargarlos. Las comisiones no restan: solo se
-  guarda a quién corresponden, no el valor.
+  `test/profit_report_test.dart`) calcula, en general, ventas procesadas del
+  rango − compras de material (el valor cargado en `material_costs` a los
+  ingresos del rango) − gastos − pagos − pérdidas de cartera. No asocia costos
+  a una venta ni a un material: son sumas generales. Abre en **este mes** (la
+  única pantalla que no abre en hoy). Los ingresos sin valor cargado se avisan
+  en una línea; `/admin/profit/costs` los lista para cargarlos. Las comisiones
+  no restan: solo se guarda a quién corresponden, no el valor.
 
 ## Listas maestras
 

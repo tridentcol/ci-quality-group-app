@@ -7,6 +7,12 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Sin publicar]
+
+### Utilidad más simple
+- **Cálculo general:** utilidad = ventas − compras de material − gastos − pagos − pérdidas de cartera. Ya no se asocia un costo a cada venta o material, así que desaparecen "sin costo cargado", el porcentaje de cobertura y las vistas por material, cliente, venta y existencias.
+- **Abre en este mes:** es la única pantalla que no abre en hoy.
+
 ## [1.14.0+30] — 2026-12-21
 
 ### Filtros más simples: todo arranca en hoy

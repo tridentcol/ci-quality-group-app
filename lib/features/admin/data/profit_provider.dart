@@ -6,16 +6,9 @@ import '../../material/data/material_entries_repository.dart';
 import '../../sales/data/sales_repository.dart';
 import '../domain/profit_report.dart';
 
-/// Todos los movimientos de material de la historia: el costo promedio y las
-/// existencias se calculan sobre lo acumulado, no solo sobre el rango.
-final _allEntriesProvider = Provider.autoDispose((ref) {
-  return ref.watch(
-    materialEntriesByRangeProvider(MaterialDateRange.allTime()),
-  );
-});
-
-/// Utilidad del rango: ventas y gastos del rango, contra el costo de todo lo
-/// que ha entrado. Solo admin puede leer los costos, así que solo él la ve.
+/// Utilidad del rango: ventas contra compras de material, gastos, pagos y
+/// pérdidas del mismo rango. Solo admin puede leer los costos, así que solo él
+/// la ve.
 final profitReportProvider = Provider.family
     .autoDispose<AsyncValue<ProfitReport>, SalesDateRange>((ref, range) {
   final sales = ref.watch(salesByRangeProvider(range));
@@ -24,7 +17,11 @@ final profitReportProvider = Provider.family
       ExpensesDateRange(start: range.start, end: range.end),
     ),
   );
-  final entries = ref.watch(_allEntriesProvider);
+  final entries = ref.watch(
+    materialEntriesByRangeProvider(
+      MaterialDateRange(start: range.start, end: range.end),
+    ),
+  );
   final costs = ref.watch(materialCostsByEntryProvider);
 
   for (final a in [sales, expenses, entries, costs]) {
@@ -40,7 +37,7 @@ final profitReportProvider = Provider.family
     ProfitReport.compute(
       sales: sales.value ?? const [],
       expenses: expenses.value ?? const [],
-      allEntries: entries.value ?? const [],
+      entries: entries.value ?? const [],
       costs: costs.value ?? const {},
     ),
   );
