@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../utils/clock.dart';
 import '../../features/admin/presentation/admin_metrics_screen.dart';
 import '../../features/admin/presentation/admin_settings_screen.dart';
 import '../../features/admin/presentation/admin_shell.dart';
@@ -13,6 +14,7 @@ import '../../features/admin/presentation/payments_via_delegation_screen.dart';
 import '../../features/auditor/presentation/auditor_dashboard_screen.dart';
 import '../../features/cashier/presentation/cash_accumulated_screen.dart';
 import '../../features/cashier/presentation/cash_close_screen.dart';
+import '../../features/cashier/presentation/cash_day_edit_screen.dart';
 import '../../features/cashier/presentation/cashier_home_screen.dart';
 import '../../features/cashier/presentation/sale_payments_screen.dart';
 import '../../features/cashier/presentation/sale_process_screen.dart';
@@ -67,6 +69,13 @@ final _routerRefreshProvider = Provider<ValueNotifier<int>>((ref) {
   ref.onDispose(notifier.dispose);
   return notifier;
 });
+
+/// Fecha `YYYY-MM-DD` del parámetro `date`: abre el formulario ya fechado en
+/// un día anterior (corrección de caja). Sin parámetro, el formulario usa hoy.
+DateTime? _dateParam(GoRouterState state) {
+  final raw = state.uri.queryParameters['date'];
+  return raw == null ? null : DateTime.tryParse(raw);
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refreshListenable = ref.watch(_routerRefreshProvider);
@@ -321,7 +330,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'new',
-            builder: (_, __) => const SaleFormScreen(),
+            builder: (_, state) => SaleFormScreen(
+              initialDate: _dateParam(state),
+            ),
           ),
           GoRoute(
             path: ':id',
@@ -391,6 +402,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 type: extra is MaterialMovementType
                     ? extra
                     : MaterialMovementType.ingreso,
+                initialDate: _dateParam(state),
               );
             },
           ),
@@ -433,6 +445,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               kind: state.uri.queryParameters['kind'] == 'payment'
                   ? ExpenseKind.payment
                   : ExpenseKind.expense,
+              initialDate: _dateParam(state),
             ),
           ),
           GoRoute(
@@ -475,6 +488,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'cierre',
             builder: (_, __) => const CashCloseScreen(),
+          ),
+          GoRoute(
+            path: 'dia/:date',
+            builder: (_, state) => CashDayEditScreen(
+              day: DateTime.tryParse(state.pathParameters['date']!) ??
+                  AppClock.now(),
+            ),
           ),
           GoRoute(
             path: 'acumulado',

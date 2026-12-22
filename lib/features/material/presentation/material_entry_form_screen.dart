@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/clock.dart';
+import '../../cashier/domain/cash_edit_window.dart';
 import '../../../core/utils/dates.dart';
 import '../../../shared/widgets/master_list_field.dart';
 import '../../auth/data/auth_repository.dart';
@@ -29,9 +30,13 @@ class MaterialEntryFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.editingEntry,
     this.type = MaterialMovementType.ingreso,
+    this.initialDate,
   });
 
   final MaterialEntry? editingEntry;
+
+  /// Fecha con la que abre al crear (corrección de la caja de un día anterior).
+  final DateTime? initialDate;
   final MaterialMovementType type;
 
   @override
@@ -76,7 +81,7 @@ class _MaterialEntryFormScreenState
     super.initState();
     final e = widget.editingEntry;
     _type = e?.type ?? widget.type;
-    _date = e?.date ?? AppClock.now();
+    _date = e?.date ?? widget.initialDate ?? AppClock.now();
     _material = e?.material;
     _materialVariant = e?.materialVariant;
     _quantityCtrl =
@@ -104,7 +109,7 @@ class _MaterialEntryFormScreenState
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2020),
+      firstDate: CashEditWindow.pickerFirst(AppClock.now(), _date),
       lastDate: AppClock.now().add(const Duration(days: 1)),
       helpText: _isIngreso
           ? 'Selecciona la fecha del ingreso'
@@ -194,7 +199,10 @@ class _MaterialEntryFormScreenState
     setState(() => _error = null);
     final form = _formKey.currentState;
     if (form == null || !form.validate()) return;
-    if (!_isEditing && _materialPhoto == null) {
+    // Un registro tardío (de un día anterior) puede ir sin foto.
+    if (!_isEditing &&
+        _materialPhoto == null &&
+        !CashEditWindow.isLate(_date, AppClock.now())) {
       setState(() => _error = 'Falta la foto del material.');
       return;
     }
@@ -231,11 +239,13 @@ class _MaterialEntryFormScreenState
         return;
       }
       final entryRef = repo.newEntryRef();
-      final materialUrl = await repo.uploadPhoto(
-        entryId: entryRef.id,
-        kind: 'material',
-        bytes: _materialPhoto!,
-      );
+      final materialUrl = _materialPhoto == null
+          ? ''
+          : await repo.uploadPhoto(
+              entryId: entryRef.id,
+              kind: 'material',
+              bytes: _materialPhoto!,
+            );
       String? originUrl;
       if (_originPhoto != null) {
         originUrl = await repo.uploadPhoto(

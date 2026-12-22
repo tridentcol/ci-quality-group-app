@@ -209,7 +209,12 @@ el módulo de cierre pero no el de caja lo ve como pantalla propia en
 `/cashier/cierre` (`CashCloseScreen`). Para un día se arma un `CashShift`
 sintético (`CashShift.forDay`, `isDay: true`) que reutiliza `DaySummary` y el
 PDF; el historial (`DayHistory.build`, puro, con tests) junta cobros, gastos,
-conteos y turnos antiguos de los últimos 60 días. Al pedir el informe,
+conteos y turnos antiguos de los últimos 60 días. El admin puede corregir un día hasta 3 días después
+(`CashEditWindow`, puro con tests): `CashDayEditScreen` (`/cashier/dia/:date`)
+lista lo del día y abre los formularios existentes con `?date=` (ventas,
+gastos/pagos, material) y el abono con `registeredAt`; en cargas tardías las
+fotos obligatorias son opcionales. La ventana se aplica en cliente (pantalla y
+selectores de fecha), no en `firestore.rules`. Al pedir el informe,
 `CashSummaryService`:
 
 1. Lee los datos: abonos de la ventana del informe `(periodStart, closedAt]` (día: de las 12:00 a. m. hasta ahora o el final del día)

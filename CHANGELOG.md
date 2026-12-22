@@ -16,6 +16,11 @@ celulares acepten la actualización sobre la versión anterior.
 - **Historial por días:** cada día anterior con movimiento aparece con lo cobrado y las salidas, y queda "Sin conteo de caja" (pendiente) si nadie contó. Filtros: Todos, Sin conteo, Con diferencias, Cuadran. Los cierres antiguos siguen visibles.
 - Reglas de Firestore: nueva colección `cash_days` (hay que desplegar `firestore:rules`).
 
+### Corregir la caja de días anteriores (solo admin)
+- **Corregir la caja de este día:** desde el informe de un día (hasta 3 días después) el admin ve ventas, abonos, gastos y material de ese día, abre o edita cada uno con sus pantallas y agrega lo que faltó (ventas, abonos, gastos, pagos, material, entregas) con los mismos formularios, ya fechados en ese día. Pasados 3 días la caja queda cerrada y los selectores de fecha ya no ofrecen días más antiguos.
+- **Fotos:** siguen obligatorias el mismo día; en cargas tardías (día anterior) son opcionales.
+- **Gastos:** el descriptivo pasa a ser "Motivo: en qué se gasta", "Quién pagó" pasa a "Quién lo hizo" (lista maestra, ahora con Angeli) y se agrega "De dónde sale la plata" (texto libre). El informe y su PDF muestran motivo, quién lo hizo, de dónde salió la plata, categoría y quién lo registró.
+
 ## [1.15.0+31] — 2026-12-21
 
 ### Utilidad más simple

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/clock.dart';
+import '../../cashier/domain/cash_edit_window.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
@@ -37,9 +38,12 @@ const _defaultUnit = 'Kilogramos';
 /// material es obligatorio; los adicionales se agregan con el botón
 /// "Agregar otro material" y se pueden quitar.
 class SaleFormScreen extends ConsumerStatefulWidget {
-  const SaleFormScreen({super.key, this.editingSale});
+  const SaleFormScreen({super.key, this.editingSale, this.initialDate});
 
   final Sale? editingSale;
+
+  /// Fecha con la que abre al crear (corrección de la caja de un día anterior).
+  final DateTime? initialDate;
 
   @override
   ConsumerState<SaleFormScreen> createState() => _SaleFormScreenState();
@@ -51,7 +55,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   final _phoneCtrl = TextEditingController();
   final _docFieldKey = GlobalKey<FormFieldState<String>>();
 
-  DateTime _date = AppClock.now();
+  late DateTime _date = widget.initialDate ?? AppClock.now();
   String _documentType = 'Cédula';
   String? _provider;
   String? _commissionAgent;
@@ -216,7 +220,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2020),
+      firstDate: CashEditWindow.pickerFirst(AppClock.now(), _date),
       lastDate: AppClock.now().add(const Duration(days: 1)),
       helpText: 'Selecciona la fecha de la venta',
       confirmText: 'Aceptar',

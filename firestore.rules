@@ -433,7 +433,9 @@ service cloud.firestore {
                 && request.resource.data.get('saleId', null) != null
                 && request.resource.data.type == 'salida'))
         && request.resource.data.type in ['ingreso', 'salida']
-        && isStorageUrl(request.resource.data.materialPhotoUrl)
+        // Vacía solo en cargas tardías (día anterior), que van sin foto.
+        && (request.resource.data.materialPhotoUrl == ''
+            || isStorageUrl(request.resource.data.materialPhotoUrl))
         && (
           !('originPhotoUrl' in request.resource.data)
           || request.resource.data.originPhotoUrl == null

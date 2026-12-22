@@ -483,20 +483,35 @@ class DaySummaryPdf {
       title,
       [
         _table(
-          headers: const ['Descripción', 'Pagó', 'Monto'],
+          headers: const ['Motivo', 'Lo hizo', 'De dónde sale', 'Monto'],
           rows: [
             for (final e in top)
-              [_clip(e.description, 48), e.paidBy, formatCop(e.amount)],
+              [
+                _clip(
+                  e.category == null
+                      ? e.description
+                      : '${e.description} (${e.category})',
+                  60,
+                ),
+                _clip(
+                  e.registeredBy == null || e.registeredBy == e.paidBy
+                      ? e.paidBy
+                      : '${e.paidBy} · reg. ${e.registeredBy}',
+                  30,
+                ),
+                _clip(e.fundingSource ?? '—', 28),
+                formatCop(e.amount),
+              ],
           ],
-          widths: const [6, 3, 2],
-          total: ['Total', '', formatCop(total)],
+          widths: const [6, 3, 3, 2],
+          total: ['Total', '', '', formatCop(total)],
         ),
         if (hidden > 0) _more(hidden),
         if (who.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 3),
             child: pw.Text(
-              'Quién pagó: $who',
+              'Quién lo hizo: $who',
               style: const pw.TextStyle(fontSize: 8, color: _muted),
             ),
           ),

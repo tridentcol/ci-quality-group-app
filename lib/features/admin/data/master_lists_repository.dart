@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/firestore_paths.dart';
+import '../../../core/utils/text_match.dart';
 import '../../auth/data/auth_repository.dart';
 import '../domain/master_list.dart';
 
@@ -138,8 +139,7 @@ const Map<String, ListPropagation> _propagationByListId = {
   // Proveedores de material (control de ingreso) — separado de
   // `providers` porque ahí significa "Clientes" (a quién se le vende).
   'material_providers': ListPropagation(
-    primary:
-        ListTarget(collection: 'material_entries', field: 'providerName'),
+    primary: ListTarget(collection: 'material_entries', field: 'providerName'),
   ),
 };
 
@@ -149,8 +149,7 @@ bool listSupportsMerge(String listId) =>
 /// Devuelve la propagación completa de un listId. Lo usan `renameItem`
 /// (esta clase) y `applyMerges` (en `duplicate_service.dart`) para saber
 /// dónde escribir los updates.
-ListPropagation? propagationFor(String listId) =>
-    _propagationByListId[listId];
+ListPropagation? propagationFor(String listId) => _propagationByListId[listId];
 
 /// Backwards-compat: devuelve el campo del target primario solo cuando
 /// éste apunta a `sales`. Para todo lo demás (workers, payments) devuelve
@@ -224,9 +223,8 @@ Future<int> _applyToTarget(
         // que matchee para mantener consistencia con el mirror top-level.
         final rawItems = doc.data()['items'] as List?;
         if (rawItems != null) {
-          final updated = rawItems
-              .map((m) => Map<String, dynamic>.from(m as Map))
-              .map((m) {
+          final updated =
+              rawItems.map((m) => Map<String, dynamic>.from(m as Map)).map((m) {
             if ((m[target.itemKey!] as String?) == oldValue) {
               m[target.itemKey!] = newValue;
             }
@@ -287,7 +285,8 @@ class MasterListsRepository {
           .where((item) => item.active)
           .toList()
         ..sort(
-            (a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()),);
+          (a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()),
+        );
       return items;
     });
   }
@@ -422,13 +421,22 @@ class MasterListsRepository {
       final id = spec['id'] as String;
       final existing = await _listsCol.doc(id).get();
 
-      await _listsCol.doc(id).set({
-        'name': spec['name'],
-        'allowFreeText': spec['allowFreeText'],
-        'description': spec['description'],
-      }, SetOptions(merge: true),);
+      await _listsCol.doc(id).set(
+        {
+          'name': spec['name'],
+          'allowFreeText': spec['allowFreeText'],
+          'description': spec['description'],
+        },
+        SetOptions(merge: true),
+      );
 
-      if (existing.exists) continue;
+      if (existing.exists) {
+        await _ensureItems(
+          id,
+          (spec['ensureItems'] as List<String>?) ?? const [],
+        );
+        continue;
+      }
 
       final items = spec['items'] as List<String>;
       if (items.isEmpty) continue;
@@ -441,6 +449,24 @@ class MasterListsRepository {
     }
     // Solo marcamos la bandera al completar exitosamente.
     _didSeed = true;
+  }
+
+  /// Agrega a una lista ya existente los valores de [wanted] que no estén (sin
+  /// distinguir mayúsculas ni tildes, ni si ya hay una variante más larga del
+  /// nombre, como "Angeli Gómez"). Las demás opciones no se tocan.
+  Future<void> _ensureItems(String listId, List<String> wanted) async {
+    if (wanted.isEmpty) return;
+    final snap = await _itemsCol(listId).get();
+    String norm(String v) => normalizeForMatch(v);
+    final current = [
+      for (final d in snap.docs) norm((d.data()['value'] as String?) ?? ''),
+    ];
+    for (final value in wanted) {
+      final n = norm(value);
+      if (current.any((c) => c.contains(n))) continue;
+      final ref = _itemsCol(listId).doc();
+      await ref.set(MasterListItem(id: ref.id, value: value).toMap());
+    }
   }
 
   /// Reset usable desde el repo de Auth al cerrar sesión, para permitir que
@@ -475,10 +501,9 @@ List<Map<String, dynamic>> _defaultListsSeed() => [
         // esta lista y solo el admin da de alta/baja. Así el análisis
         // "quién vende más" no se ensucia con variantes del mismo nombre.
         'allowFreeText': false,
-        'description':
-            'Personas que traen ventas por comisión. Solo el admin '
-                'gestiona esta lista; el vendedor elige de aquí. Una venta '
-                'sin comisionista cuenta como venta directa de bodega.',
+        'description': 'Personas que traen ventas por comisión. Solo el admin '
+            'gestiona esta lista; el vendedor elige de aquí. Una venta '
+            'sin comisionista cuenta como venta directa de bodega.',
         'items': <String>[],
       },
       {
@@ -500,10 +525,9 @@ List<Map<String, dynamic>> _defaultListsSeed() => [
         'id': 'lamina_brands',
         'name': 'Tipos de materiales',
         'allowFreeText': true,
-        'description':
-            'Subtipos por material principal (ej. tipos de lámina, '
-                'variantes de chatarra). Cada subtipo puede asignarse al '
-                'material al que pertenece.',
+        'description': 'Subtipos por material principal (ej. tipos de lámina, '
+            'variantes de chatarra). Cada subtipo puede asignarse al '
+            'material al que pertenece.',
         'items': <String>['PEDRO', 'TIPO QUALITY', 'KINGSPAN'],
       },
       {
@@ -517,10 +541,9 @@ List<Map<String, dynamic>> _defaultListsSeed() => [
         'id': 'transfer_destinations',
         'name': 'Destinos de transferencia',
         'allowFreeText': true,
-        'description':
-            'Bancos / billeteras receptoras cuando el pago es por '
-                'transferencia (total o parcial). El admin puede agregar '
-                'destinos nuevos sin tocar código.',
+        'description': 'Bancos / billeteras receptoras cuando el pago es por '
+            'transferencia (total o parcial). El admin puede agregar '
+            'destinos nuevos sin tocar código.',
         'items': <String>[
           'Bancolombia',
           'Nequi',
@@ -567,12 +590,14 @@ List<Map<String, dynamic>> _defaultListsSeed() => [
       },
       {
         'id': 'expense_payers',
-        'name': 'Quién pagó gastos',
+        'name': 'Quién hizo los gastos',
         'allowFreeText': true,
         'description':
             'Quién puso la plata de un gasto de bodega (socios, admins, '
                 'trabajadores a reintegrar). Se llena con el uso.',
         'items': <String>[],
+        // Quien opera el negocio y hace los gastos; se agregan si faltan.
+        'ensureItems': <String>['Angeli'],
       },
     ];
 

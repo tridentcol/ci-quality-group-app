@@ -29,11 +29,26 @@ class ExpenseLine {
     required this.description,
     required this.paidBy,
     required this.amount,
+    this.fundingSource,
+    this.category,
+    this.registeredBy,
+    this.at,
   });
 
+  /// Motivo: en qué se gastó.
   final String description;
+
+  /// Quién lo hizo.
   final String paidBy;
   final num amount;
+
+  /// De dónde salió la plata (texto libre), si se indicó.
+  final String? fundingSource;
+  final String? category;
+
+  /// Quién lo registró en la app y cuándo.
+  final String? registeredBy;
+  final DateTime? at;
 }
 
 /// Lado del movimiento de material (ingresos o salidas) del día.
@@ -415,6 +430,10 @@ class DaySummary {
               description: e.description,
               paidBy: _clean(e.paidBy) ?? 'Sin dato',
               amount: e.amount,
+              fundingSource: _clean(e.fundingSource),
+              category: _clean(e.category),
+              registeredBy: _clean(e.createdByName),
+              at: e.createdAt,
             ),
         ]..sort((a, b) => b.amount.compareTo(a.amount)),
       );

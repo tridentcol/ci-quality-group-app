@@ -578,6 +578,11 @@ Id = fecha. Campos: `businessDate`, `countedCash`, `expectedCash`,
 > se siguen leyendo): `settings/cash_register`, `settings/cash_register_config`
 > y `cash_shifts`.
 
+> `expenses`: campo opcional `fundingSource` (texto libre, de dónde salió la
+> plata). `description` es el motivo y `paidBy` quién lo hizo (lista
+> `expense_payers`). En `material_entries`, `materialPhotoUrl` puede ir vacío
+> en cargas tardías de un día anterior.
+
 ### `settings/cash_register`
 
 `CashRegister` — estado runtime de la caja (cierre de caja). Singleton.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/utils/dates.dart';
 import '../../../../shared/widgets/multi_photo_picker_field.dart';
+import '../../../cashier/domain/cash_edit_window.dart';
 import '../../data/sales_repository.dart';
 import '../../domain/sale.dart';
 
@@ -26,7 +27,10 @@ class DeliveryDraft {
   bool get hasPhotos => keptUrls.isNotEmpty || newPhotos.isNotEmpty;
 
   /// Mensaje si el borrador no se puede guardar, o null si está bien.
-  String? get error => delivered && !hasPhotos
+  /// En una entrega de un día anterior (carga tardía) la foto es opcional.
+  String? get error => delivered &&
+          !hasPhotos &&
+          !CashEditWindow.isLate(at, AppClock.now())
       ? 'Toma al menos una foto de la entrega.'
       : null;
 
@@ -89,7 +93,7 @@ class _DeliveryEditorState extends State<DeliveryEditor> {
     final date = await showDatePicker(
       context: context,
       initialDate: _at,
-      firstDate: DateTime(2020),
+      firstDate: CashEditWindow.pickerFirst(AppClock.now(), _at),
       lastDate: AppClock.now().add(const Duration(days: 1)),
       helpText: 'Fecha de la entrega',
       confirmText: 'Aceptar',

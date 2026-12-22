@@ -617,8 +617,9 @@ Future<void> showRegisterPaymentSheet(
   BuildContext context,
   WidgetRef ref,
   Sale sale,
-  AppUser actor,
-) async {
+  AppUser actor, {
+  DateTime? registeredAt,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -628,16 +629,25 @@ Future<void> showRegisterPaymentSheet(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
-        child: _RegisterPaymentSheet(sale: sale, actor: actor),
+        child: _RegisterPaymentSheet(
+          sale: sale,
+          actor: actor,
+          registeredAt: registeredAt,
+        ),
       );
     },
   );
 }
 
 class _RegisterPaymentSheet extends ConsumerStatefulWidget {
-  const _RegisterPaymentSheet({required this.sale, required this.actor});
+  const _RegisterPaymentSheet({
+    required this.sale,
+    required this.actor,
+    this.registeredAt,
+  });
   final Sale sale;
   final AppUser actor;
+  final DateTime? registeredAt;
 
   @override
   ConsumerState<_RegisterPaymentSheet> createState() =>
@@ -739,6 +749,7 @@ class _RegisterPaymentSheetState extends ConsumerState<_RegisterPaymentSheet> {
             notes:
                 _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
             actor: widget.actor,
+            registeredAt: widget.registeredAt,
           );
       if (mounted) {
         Navigator.of(context).pop();

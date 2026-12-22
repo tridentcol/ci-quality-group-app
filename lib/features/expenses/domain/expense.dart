@@ -28,6 +28,7 @@ class Expense {
     required this.amount,
     this.category,
     required this.paidBy,
+    this.fundingSource,
     this.photoUrl,
     this.photoStoragePath,
     this.notes,
@@ -50,8 +51,12 @@ class Expense {
   /// De la lista maestra `expense_categories`. Opcional.
   final String? category;
 
-  /// Quién puso la plata. De la lista maestra `expense_payers`.
+  /// Quién hizo el gasto o lo pagó. De la lista maestra `expense_payers`.
   final String paidBy;
+
+  /// De dónde salió la plata (caja, cuenta, bolsillo de alguien…), en texto
+  /// libre. Opcional.
+  final String? fundingSource;
 
   final String? photoUrl;
 
@@ -83,6 +88,7 @@ class Expense {
         'amount': amount,
         'category': category,
         'paidBy': paidBy,
+        'fundingSource': fundingSource,
         'photoUrl': photoUrl,
         'photoStoragePath': photoStoragePath,
         'notes': notes,
@@ -107,6 +113,7 @@ class Expense {
       amount: (data['amount'] as num?) ?? 0,
       category: data['category'] as String?,
       paidBy: (data['paidBy'] as String?) ?? '',
+      fundingSource: data['fundingSource'] as String?,
       photoUrl: data['photoUrl'] as String?,
       photoStoragePath: data['photoStoragePath'] as String?,
       notes: data['notes'] as String?,

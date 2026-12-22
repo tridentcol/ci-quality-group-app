@@ -118,9 +118,14 @@ class ExpenseDetailScreen extends ConsumerWidget {
                                 value: expense.category!,
                               ),
                             _DetailRow(
-                              label: 'Quién pagó',
+                              label: 'Quién lo hizo',
                               value: expense.paidBy,
                             ),
+                            if ((expense.fundingSource ?? '').isNotEmpty)
+                              _DetailRow(
+                                label: 'De dónde sale la plata',
+                                value: expense.fundingSource!,
+                              ),
                             if (expense.notes != null)
                               _DetailRow(label: 'Notas', value: expense.notes!),
                             _DetailRow(

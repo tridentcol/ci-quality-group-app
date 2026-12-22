@@ -203,6 +203,7 @@ class CashierRepository {
     String? payerName,
     String? notes,
     required AppUser actor,
+    DateTime? registeredAt,
   }) async {
     if (amount <= 0) {
       throw ArgumentError('El abono debe ser mayor a cero.');
@@ -237,6 +238,8 @@ class CashierRepository {
 
       final paymentRef = saleRef.collection('payments').doc();
       final now = AppClock.now();
+      // Abono de un día anterior (corrección de caja): cuenta en ese día.
+      final paidAt = registeredAt ?? now;
       final payment = SalePayment(
         id: paymentRef.id,
         amount: amount,
@@ -247,7 +250,7 @@ class CashierRepository {
         payerName: payerName,
         registeredBy: actor.uid,
         registeredByName: actor.fullName,
-        registeredAt: now,
+        registeredAt: paidAt,
         notes: notes,
       );
       txn.set(paymentRef, payment.toMap());

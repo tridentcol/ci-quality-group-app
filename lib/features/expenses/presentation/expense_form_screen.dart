@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/clock.dart';
+import '../../cashier/domain/cash_edit_window.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../shared/widgets/master_list_field.dart';
@@ -21,7 +22,11 @@ class ExpenseFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.editingExpense,
     this.kind = ExpenseKind.expense,
+    this.initialDate,
   });
+
+  /// Fecha con la que abre al crear (corrección de la caja de un día anterior).
+  final DateTime? initialDate;
 
   final Expense? editingExpense;
 
@@ -41,6 +46,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   late final TextEditingController _notesCtrl;
   String? _category;
   String? _paidBy;
+  late final TextEditingController _fundingCtrl;
 
   Uint8List? _photo;
   bool _removeExistingPhoto = false;
@@ -56,17 +62,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   void initState() {
     super.initState();
     final e = widget.editingExpense;
-    _date = e?.date ?? AppClock.now();
+    _date = e?.date ?? widget.initialDate ?? AppClock.now();
     _descriptionCtrl = TextEditingController(text: e?.description ?? '');
     _amountCtrl = TextEditingController(text: e == null ? '' : '${e.amount}');
     _notesCtrl = TextEditingController(text: e?.notes ?? '');
     _category = e?.category;
     _paidBy = e?.paidBy;
+    _fundingCtrl = TextEditingController(text: e?.fundingSource ?? '');
   }
 
   @override
   void dispose() {
     _descriptionCtrl.dispose();
+    _fundingCtrl.dispose();
     _amountCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
@@ -76,7 +84,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2020),
+      firstDate: CashEditWindow.pickerFirst(AppClock.now(), _date),
       lastDate: AppClock.now().add(const Duration(days: 1)),
       helpText: 'Selecciona la fecha del $_noun',
       confirmText: 'Aceptar',
@@ -84,6 +92,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     );
     if (picked != null) setState(() => _date = picked);
   }
+
+  String? get _funding =>
+      _fundingCtrl.text.trim().isEmpty ? null : _fundingCtrl.text.trim();
 
   Future<void> _submit() async {
     setState(() => _error = null);
@@ -113,6 +124,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           amount: amount,
           category: _category,
           paidBy: _paidBy,
+          fundingSource: _funding,
           notes: notes,
           photoUrl: uploaded?.url,
           photoStoragePath: uploaded?.storagePath,
@@ -144,6 +156,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         amount: amount,
         category: _category,
         paidBy: _paidBy!,
+        fundingSource: _funding,
         photoUrl: uploaded?.url,
         photoStoragePath: uploaded?.storagePath,
         notes: notes,
@@ -275,13 +288,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 TextFormField(
                   controller: _descriptionCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Descripción *',
+                    labelText: 'Motivo: en qué se gasta *',
                     hintText: 'Ej. Arreglo de llantas camión',
                   ),
                   maxLines: 2,
                   textCapitalization: TextCapitalization.sentences,
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Escribe una descripción.'
+                      ? 'Escribe en qué se gasta.'
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -311,10 +324,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 const SizedBox(height: 16),
                 MasterListField(
                   listId: 'expense_payers',
-                  label: 'Quién pagó *',
+                  label: 'Quién lo hizo *',
                   required: true,
                   initialValue: _paidBy,
                   onChanged: (v) => setState(() => _paidBy = v),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _fundingCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'De dónde sale la plata (opcional)',
+                    hintText: 'Ej. Caja de la bodega, cuenta de Carlos',
+                  ),
+                  textCapitalization: TextCapitalization.sentences,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

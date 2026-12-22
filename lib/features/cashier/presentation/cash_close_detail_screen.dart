@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/constants/roles.dart';
+import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/cash_summary_service.dart';
+import '../domain/cash_edit_window.dart';
 import '../domain/cash_shift.dart';
 import '../domain/day_summary.dart';
 import 'cash_count_sheet.dart';
@@ -93,6 +96,12 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
   Widget build(BuildContext context) {
     final day =
         widget.day ?? DateTime.tryParse(widget.shift?.businessDate ?? '');
+    final profile = ref.watch(currentProfileProvider).valueOrNull;
+    final canEditDay = (profile?.isAdmin ?? false) &&
+        day != null &&
+        CashEditWindow.isOpen(day, AppClock.now()) &&
+        CashEditWindow.isLate(day, AppClock.now()) &&
+        !(widget.shift != null && !widget.shift!.isDay);
     final canCount = widget.day != null &&
         ref.watch(
           currentProfileProvider.select(
@@ -136,6 +145,11 @@ class _CashCloseDetailScreenState extends ConsumerState<CashCloseDetailScreen> {
             busy: _busy,
             onDownload: _download,
             onCount: canCount ? _count : null,
+            onEditDay: canEditDay
+                ? () => context.push(
+                      '/cashier/dia/${CashShift.businessDateLabel(day)}',
+                    )
+                : null,
           );
         },
       ),
@@ -149,12 +163,14 @@ class _Body extends StatelessWidget {
     required this.busy,
     required this.onDownload,
     this.onCount,
+    this.onEditDay,
   });
 
   final DaySummary summary;
   final bool busy;
   final VoidCallback onDownload;
   final VoidCallback? onCount;
+  final VoidCallback? onEditDay;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +185,14 @@ class _Body extends StatelessWidget {
           label: Text(
             s.shift.hasCount ? 'Volver a contar la caja' : 'Contar la caja',
           ),
+        ),
+      ],
+      if (onEditDay != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: onEditDay,
+          icon: const Icon(Icons.edit_calendar_outlined),
+          label: const Text('Corregir la caja de este día'),
         ),
       ],
       const SizedBox(height: 12),
@@ -933,9 +957,18 @@ class _ExpensesBlock extends StatelessWidget {
                 for (final e in lines)
                   _Row(
                     title: e.description,
-                    subtitle: 'Pagó ${e.paidBy}',
+                    subtitle: [
+                      'Lo hizo ${e.paidBy}',
+                      if (e.fundingSource != null)
+                        'Sale de ${e.fundingSource}',
+                      if (e.category != null) e.category!,
+                      if (e.registeredBy != null)
+                        'Registró ${e.registeredBy}'
+                            '${e.at == null ? '' : ' ${formatTime(e.at!)}'}',
+                    ].join(' · '),
                     trailing: formatCop(e.amount),
-                    spoken: '$one ${e.description}, pagó ${e.paidBy}, '
+                    spoken: '$one ${e.description}, lo hizo ${e.paidBy}, '
+                        '${e.fundingSource == null ? '' : 'sale de ${e.fundingSource}, '}'
                         '${formatCop(e.amount)}.',
                   ),
               ]),

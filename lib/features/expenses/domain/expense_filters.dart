@@ -72,7 +72,7 @@ class ExpenseFilters {
     final q = normalizeForMatch(query);
     if (q.isNotEmpty) {
       final hay = normalizeForMatch(
-        '${e.description} ${e.category ?? ''} ${e.paidBy} ${e.notes ?? ''} '
+        '${e.description} ${e.category ?? ''} ${e.paidBy} ${e.fundingSource ?? ''} ${e.notes ?? ''} '
         '${e.createdByName}',
       );
       if (!q.split(' ').every(hay.contains)) return false;
