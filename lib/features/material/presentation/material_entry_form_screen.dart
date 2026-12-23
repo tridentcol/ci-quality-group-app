@@ -381,6 +381,8 @@ class _MaterialEntryFormScreenState
                 MasterListField(
                   listId: 'materials',
                   label: 'Material *',
+                  freeTextHint:
+                      'Si no está en la lista, escríbelo y queda agregado.',
                   required: true,
                   initialValue: _material,
                   onChanged: (v) => setState(() {

@@ -30,6 +30,7 @@ class MasterListField extends ConsumerStatefulWidget {
     this.onChanged,
     this.required = false,
     this.helperText,
+    this.freeTextHint,
     this.allowSuggestions = true,
   });
 
@@ -44,6 +45,10 @@ class MasterListField extends ConsumerStatefulWidget {
   final ValueChanged<String?>? onChanged;
   final bool required;
   final String? helperText;
+
+  /// Ayuda que solo se muestra cuando la lista deja escribir un valor nuevo
+  /// (si el admin cerró la lista, no aparece para no prometer algo falso).
+  final String? freeTextHint;
 
   /// Si `false`, ignora la configuración de `allowFreeText` y bloquea la
   /// captura libre incluso si la lista la permite.
@@ -85,8 +90,7 @@ class _MasterListFieldState extends ConsumerState<MasterListField> {
     // con un dropdown vacío que ni se despliega ni deja escribir.
     // Con free text, escriben el valor → se crea la sugerencia.
     final meta = listAsync.valueOrNull;
-    final allowFree =
-        (meta?.allowFreeText ?? true) && widget.allowSuggestions;
+    final allowFree = (meta?.allowFreeText ?? true) && widget.allowSuggestions;
 
     return itemsAsync.when(
       loading: () => _LoadingPlaceholder(label: widget.label),
@@ -101,7 +105,7 @@ class _MasterListFieldState extends ConsumerState<MasterListField> {
         if (allowFree) {
           return _FreeTextField(
             label: widget.label,
-            helperText: widget.helperText,
+            helperText: widget.helperText ?? widget.freeTextHint,
             required: widget.required,
             initialValue: _value,
             values: values,
@@ -391,7 +395,8 @@ class _FreeTextFieldState extends State<_FreeTextField> {
                 elevation: 4,
                 borderRadius: BorderRadius.circular(12),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 240, maxWidth: 480),
+                  constraints:
+                      const BoxConstraints(maxHeight: 240, maxWidth: 480),
                   child: ListView.builder(
                     padding: EdgeInsets.zero,
                     shrinkWrap: true,
@@ -478,8 +483,9 @@ class _OptionsPickerSheetState extends State<_OptionsPickerSheet> {
     final filtered = _query.trim().isEmpty
         ? widget.values
         : widget.values
-            .where((v) =>
-                normalizeForMatch(v).contains(normalizeForMatch(_query)),)
+            .where(
+              (v) => normalizeForMatch(v).contains(normalizeForMatch(_query)),
+            )
             .toList();
 
     return SafeArea(

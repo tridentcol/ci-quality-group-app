@@ -791,6 +791,7 @@ class _ItemSection extends ConsumerWidget {
           MasterListField(
             listId: 'materials',
             label: 'Material',
+            freeTextHint: 'Si no está en la lista, escríbelo y queda agregado.',
             initialValue: state.material,
             required: true,
             onChanged: (v) {
