@@ -85,6 +85,7 @@ class ModulePill extends StatelessWidget {
         AppModule.cashier || AppModule.cashClose => const Color(0xFFE6A100),
         AppModule.expenses => const Color(0xFF0E9F6E),
         AppModule.hours || AppModule.material => AppColors.warning,
+        AppModule.remissions => const Color(0xFF0E7490),
         AppModule.audit => const Color(0xFF7C3AED),
       };
 

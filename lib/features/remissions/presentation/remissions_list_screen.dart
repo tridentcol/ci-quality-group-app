@@ -11,9 +11,15 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/search_filter_header.dart';
 import '../../../shared/widgets/skeleton.dart';
+import '../../../core/constants/roles.dart';
+import '../../../shared/widgets/account_menu_button.dart';
+import '../../../shared/widgets/module_bottom_bar.dart';
+import '../../../shared/widgets/notifications_bell.dart';
 import '../../admin/presentation/admin_shell.dart';
+import '../../auth/data/auth_repository.dart';
 import '../data/remissions_repository.dart';
 import '../domain/remission.dart';
+import 'remissions_paths.dart';
 
 /// Remisiones generadas, las más recientes primero, con búsqueda por
 /// cualquier dato (número, conductor, placa, destino, mercancía…).
@@ -62,15 +68,25 @@ class _RemissionsListScreenState extends ConsumerState<RemissionsListScreen> {
     final all = async.valueOrNull ?? const <Remission>[];
     final list = all.where(_matches).toList();
     final range = _range;
+    final user = ref.watch(currentProfileProvider).valueOrNull;
+    final base = remissionsBase(user);
+    final isAdmin = user?.isAdmin ?? false;
 
     return Scaffold(
-      drawer: adminDrawerOrNull(context, '/admin/remissions'),
-      appBar: AppBar(title: const Text('Remisiones')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/admin/remissions/new'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva remisión'),
+      drawer: isAdmin ? adminDrawerOrNull(context, '/admin/remissions') : null,
+      appBar: AppBar(
+        title: const Text('Remisiones'),
+        actions:
+            isAdmin ? null : const [NotificationsBell(), AccountMenuButton()],
       ),
+      bottomNavigationBar: const ModuleBottomBar(current: AppModule.remissions),
+      floatingActionButton: canOperateRemissions(user)
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push('$base/new'),
+              icon: const Icon(Icons.add),
+              label: const Text('Nueva remisión'),
+            )
+          : null,
       body: CenteredContent(
         maxWidth: 1280,
         child: CustomScrollView(
@@ -127,7 +143,9 @@ class _RemissionsListScreenState extends ConsumerState<RemissionsListScreen> {
                             ? 'Aún no hay remisiones'
                             : 'Ninguna remisión coincide',
                         message: all.isEmpty
-                            ? 'Toca "Nueva remisión" para generar la primera.'
+                            ? (canOperateRemissions(user)
+                                ? 'Toca "Nueva remisión" para generar la primera.'
+                                : 'Todavía no hay remisiones.')
                             : 'Prueba con otra palabra o quita algún filtro.',
                       ),
                     ),
@@ -140,8 +158,7 @@ class _RemissionsListScreenState extends ConsumerState<RemissionsListScreen> {
                       itemCount: list.length,
                       itemBuilder: (context, i) => _RemissionCard(
                         remission: list[i],
-                        onTap: () =>
-                            context.push('/admin/remissions/${list[i].id}'),
+                        onTap: () => context.push('$base/${list[i].id}'),
                       ),
                     ),
                   ),

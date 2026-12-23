@@ -243,6 +243,7 @@ usuario puede tener varios módulos. `admin` es la única bandera real
 | `expenses`  | `/expenses/*` (pestañas Gastos y Pagos)     | r/w `expenses` (`kind`: gasto o pago)      |
 | `hours`     | `/hours/*` (incluye turnos), `/hours/shifts` | r/w `hours_entries`, `work_shifts`; en `workers` solo `shiftId` |
 | `material`  | `/material/*`                               | r/w `material_entries`                     |
+| `remissions`| `/remissions/*` (el admin: `/admin/remissions`) | r/w `remissions` (ver lee; operar crea y edita 24 h; borra el admin) |
 | `audit`     | `/audit` (filtrado por `auditFilter`)       | solo lectura de `sales`                    |
 
 **Reglas de oro**: en el código, preguntar `profile.can(AppModule.x, Access.operate)`

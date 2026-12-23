@@ -122,6 +122,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (loc.startsWith('/expenses') && !allowed(AppModule.expenses)) {
         return home;
       }
+      if (loc.startsWith('/remissions')) {
+        // El admin usa las mismas pantallas dentro de su menú lateral.
+        if (user.isAdmin) return '/admin$loc';
+        if (!allowed(AppModule.remissions)) return home;
+      }
       if (loc.startsWith('/cashier/cierre')) {
         if (!allowed(AppModule.cashClose)) return home;
         // Con caja, el cierre es una pestaña de la propia pantalla de caja.
@@ -229,10 +234,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'expenses',
                 builder: (_, state) => ExpensesListScreen(
-          initialKind: state.uri.queryParameters['kind'] == 'payment'
-              ? ExpenseKind.payment
-              : ExpenseKind.expense,
-        ),
+                  initialKind: state.uri.queryParameters['kind'] == 'payment'
+                      ? ExpenseKind.payment
+                      : ExpenseKind.expense,
+                ),
               ),
               GoRoute(
                 path: 'sales',
@@ -241,26 +246,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'remissions',
                 builder: (_, __) => const RemissionsListScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'new',
-                    builder: (_, __) => const RemissionFormScreen(),
-                  ),
-                  GoRoute(
-                    path: ':id',
-                    builder: (_, state) => RemissionDetailScreen(
-                      remissionId: state.pathParameters['id']!,
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: 'edit',
-                        builder: (_, state) => _EditRemissionRoute(
-                          remissionId: state.pathParameters['id']!,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                routes: _remissionSubRoutes(),
               ),
               GoRoute(
                 path: 'profit',
@@ -347,6 +333,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+
+      // Remisiones para quien tiene el módulo (el admin entra por /admin).
+      GoRoute(
+        path: '/remissions',
+        builder: (_, __) => const RemissionsListScreen(),
+        routes: _remissionSubRoutes(),
       ),
 
       // Sales (admin + sales)
@@ -628,6 +621,29 @@ class _EditExpenseRoute extends ConsumerWidget {
     );
   }
 }
+
+/// Alta, detalle y edición de remisiones: iguales dentro del panel admin
+/// (`/admin/remissions`) y para quien tiene el módulo (`/remissions`).
+List<GoRoute> _remissionSubRoutes() => [
+      GoRoute(
+        path: 'new',
+        builder: (_, __) => const RemissionFormScreen(),
+      ),
+      GoRoute(
+        path: ':id',
+        builder: (_, state) => RemissionDetailScreen(
+          remissionId: state.pathParameters['id']!,
+        ),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) => _EditRemissionRoute(
+              remissionId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
+      ),
+    ];
 
 class _EditRemissionRoute extends ConsumerWidget {
   const _EditRemissionRoute({required this.remissionId});

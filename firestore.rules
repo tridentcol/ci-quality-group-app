@@ -253,7 +253,11 @@ service cloud.firestore {
     match /counters/{cid} {
       allow read, write: if (isAdmin() || can('sales', 2))
         && cid != 'material_entries_consecutive'
-        && cid != 'material_exits_consecutive';
+        && cid != 'material_exits_consecutive'
+        && cid != 'remissions_consecutive';
+    }
+    match /counters/remissions_consecutive {
+      allow read, write: if isAdmin() || can('remissions', 2);
     }
     match /counters/material_entries_consecutive {
       allow read, write: if isAdmin() || can('material', 2);
@@ -480,10 +484,19 @@ service cloud.firestore {
     }
 
     // ---------- Remisiones de transporte ----------
-    // Solo el admin las crea, ve, edita y borra. El consecutivo REM-XXX usa
-    // el contador genérico de `counters` (también solo admin).
+    // Admin siempre. El resto, por el módulo `remissions`: ver (1) lee; operar
+    // (2) además crea y edita dentro de las primeras 24 h. Borrar es del
+    // admin. El consecutivo es inmutable.
     match /remissions/{rid} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin() || can('remissions', 1);
+      allow create: if (isAdmin() || can('remissions', 2))
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if (isAdmin()
+            || (can('remissions', 2)
+                && request.time < resource.data.createdAt + duration.value(24, 'h')))
+        && request.resource.data.consecutive == resource.data.consecutive
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin();
     }
 
     // ---------- Mail (consume la extensión firestore-send-email) ----------

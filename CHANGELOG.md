@@ -7,6 +7,10 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
+## [Sin publicar]
+
+- **Remisiones para más usuarios:** pasa a ser un módulo con permisos (Usuarios → Remisiones: sin acceso, ver u operar). Quien opera genera remisiones, descarga el PDF y las edita durante 24 h; quien solo ve, las consulta. Borrar sigue siendo del administrador. Aparece en el menú y en la barra de módulos. Reglas de Firestore ajustadas (hay que desplegar `firestore:rules`).
+
 ## [1.18.1+36] — 2026-12-23
 
 - **Material nuevo sin duplicados:** al escribir un material o un cliente nuevo y confirmar con el teclado, ya no se guarda dos veces en la lista.

@@ -94,6 +94,11 @@ enum AppModule {
     'Registrar ingresos y salidas de material con foto.',
     '/material',
   ),
+  remissions(
+    'Remisiones',
+    'Generar la remisión de transporte en PDF y consultar las anteriores.',
+    '/remissions',
+  ),
   audit(
     'Auditoría',
     'Dashboard de solo lectura filtrado por el criterio del usuario.',

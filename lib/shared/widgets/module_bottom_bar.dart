@@ -6,7 +6,7 @@ import '../../core/constants/roles.dart';
 import '../../features/auth/data/auth_repository.dart';
 
 /// Barra inferior para saltar entre los módulos a los que el usuario tiene
-/// acceso (Ventas, Caja, Horas, Material, Gastos). Solo aparece con dos o más
+/// acceso (Ventas, Caja, Horas, Material, Gastos, Remisiones). Solo aparece con dos o más
 /// módulos y para quien no es administrador (el admin usa su menú lateral).
 /// Así no hay que volver al menú de módulos para cambiar de uno a otro.
 class ModuleBottomBar extends ConsumerWidget {
@@ -39,6 +39,12 @@ class ModuleBottomBar extends ConsumerWidget {
       Icons.request_quote_outlined,
       Icons.request_quote,
       'Gastos'
+    ),
+    (
+      AppModule.remissions,
+      Icons.local_shipping_outlined,
+      Icons.local_shipping,
+      'Remisiones'
     ),
   ];
 

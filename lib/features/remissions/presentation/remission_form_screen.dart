@@ -11,6 +11,7 @@ import '../../../shared/widgets/centered_content.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/remissions_repository.dart';
 import '../domain/remission.dart';
+import 'remissions_paths.dart';
 
 /// Alta y edición de una remisión, con los mismos datos del formato impreso.
 /// La ciudad de origen sale de la última remisión, y el cliente y el conductor
@@ -243,7 +244,11 @@ class _RemissionFormScreenState extends ConsumerState<RemissionFormScreen> {
         createdBy: profile.uid,
         createdByName: profile.fullName,
       );
-      if (mounted) context.pushReplacement('/admin/remissions/${created.id}');
+      if (mounted) {
+        context.pushReplacement(
+          '${remissionsBase(ref.read(currentProfileProvider).valueOrNull)}/${created.id}',
+        );
+      }
     } catch (e) {
       setState(() => _error = 'No se pudo guardar: ${friendlyError(e)}');
     } finally {

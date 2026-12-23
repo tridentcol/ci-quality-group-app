@@ -21,6 +21,7 @@ class HomeHubScreen extends ConsumerWidget {
         AppModule.expenses => Icons.request_quote_outlined,
         AppModule.hours => Icons.schedule_outlined,
         AppModule.material => Icons.inventory_2_outlined,
+        AppModule.remissions => Icons.local_shipping_outlined,
         AppModule.audit => Icons.fact_check_outlined,
       };
 

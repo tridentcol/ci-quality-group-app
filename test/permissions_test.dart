@@ -135,5 +135,26 @@ void main() {
         {AppRole.cajero, AppRole.sales},
       );
     });
+
+    test('Remisiones es un módulo aparte: ningún rol lo trae, el admin sí', () {
+      for (final r in [AppRole.sales, AppRole.hours, AppRole.cajero]) {
+        expect(Permissions.fromRole(r).can(AppModule.remissions), isFalse);
+      }
+      expect(
+        Permissions.fromRole(AppRole.admin)
+            .can(AppModule.remissions, Access.operate),
+        isTrue,
+      );
+    });
+
+    test('ventas y material más remisiones opera los tres', () {
+      final p = Permissions.fromRole(AppRole.sales)
+          .withLevel(AppModule.material, Access.operate)
+          .withLevel(AppModule.remissions, Access.operate);
+      expect(p.can(AppModule.remissions, Access.operate), isTrue);
+      expect(p.can(AppModule.sales, Access.operate), isTrue);
+      expect(p.can(AppModule.cashier), isFalse);
+      expect(p.toMap()['remissions'], 2);
+    });
   });
 }

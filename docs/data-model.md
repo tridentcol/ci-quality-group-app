@@ -443,9 +443,11 @@ createdBy / createdByName / createdAt / updatedAt
 El peso neto de cada renglón (lleno − vacío) y el peso total no se guardan: se
 calculan (`RemissionItem.netWeight`, `RemissionData.totalWeight`).
 
-Reglas: lee, crea, edita y borra solo `admin`. El consecutivo usa el contador
-genérico `counters/remissions_consecutive` (también solo admin) y arranca en
-001. El PDF (hoja carta, igual al formato en papel) se arma en el cliente con
+Reglas: módulo `remissions` (nivel por usuario). Admin siempre; **ver (1)**
+lee; **operar (2)** crea y edita cualquier remisión durante las primeras 24 h
+(`createdAt`); borrar es solo del admin; `consecutive` y `createdBy` no
+cambian. El contador `counters/remissions_consecutive` lo usa quien opera (o
+el admin) y arranca en 001. El PDF (hoja carta, igual al formato en papel) se arma en el cliente con
 `RemissionPdf`, no se guarda. El formulario recuerda clientes, conductores y
 descripciones ya usados para sugerirlos y rellenar sus datos.
 

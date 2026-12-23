@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
@@ -9,9 +10,11 @@ import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/centered_content.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../auth/data/auth_repository.dart';
 import '../data/remission_pdf.dart';
 import '../data/remissions_repository.dart';
 import '../domain/remission.dart';
+import 'remissions_paths.dart';
 
 /// Una remisión con sus datos y el botón principal: descargar o compartir
 /// el PDF para el conductor.
@@ -82,23 +85,30 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
     final async = ref.watch(remissionByIdProvider(widget.remissionId));
     final r = async.valueOrNull;
     final theme = Theme.of(context);
+    final user = ref.watch(currentProfileProvider).valueOrNull;
+    final isAdmin = user?.isAdmin ?? false;
+    // Quien opera edita dentro de las primeras 24 h; borrar es del admin.
+    final canEdit = r != null &&
+        canOperateRemissions(user) &&
+        (isAdmin || AppClock.now().difference(r.createdAt).inHours < 24);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(r == null ? 'Remisión' : 'Remisión No. ${r.consecutive}'),
         actions: [
-          if (r != null) ...[
+          if (canEdit)
             IconButton(
               tooltip: 'Editar remisión',
-              onPressed: () => context.push('/admin/remissions/${r.id}/edit'),
+              onPressed: () =>
+                  context.push('${remissionsBase(user)}/${r.id}/edit'),
               icon: const Icon(Icons.edit_outlined),
             ),
+          if (r != null && isAdmin)
             IconButton(
               tooltip: 'Borrar remisión',
               onPressed: () => _delete(r),
               icon: const Icon(Icons.delete_outline),
             ),
-          ],
         ],
       ),
       bottomNavigationBar: r == null
