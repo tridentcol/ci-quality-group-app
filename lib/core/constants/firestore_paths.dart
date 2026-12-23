@@ -67,6 +67,11 @@ class FirestorePaths {
   static const expenses = 'expenses';
   static const materialExitsCounter = 'material_exits_consecutive';
 
+  // Remisiones de transporte (documento que lleva el conductor con la
+  // mercancía). Solo las maneja el admin; consecutivo REM-XXX propio.
+  static const remissions = 'remissions';
+  static const remissionsCounter = 'remissions_consecutive';
+
   // Colección que consume la extensión de Firebase `firestore-send-email`.
   // Un doc acá = un correo en cola para gerencia.
   static const mail = 'mail';

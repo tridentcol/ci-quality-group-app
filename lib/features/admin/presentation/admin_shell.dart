@@ -66,6 +66,11 @@ class AdminShell extends ConsumerWidget {
       route: '/admin/expenses',
     ),
     _AdminNavItem(
+      label: 'Remisiones',
+      icon: Icons.local_shipping_outlined,
+      route: '/admin/remissions',
+    ),
+    _AdminNavItem(
       label: 'Utilidad',
       icon: Icons.trending_up_outlined,
       route: '/admin/profit',

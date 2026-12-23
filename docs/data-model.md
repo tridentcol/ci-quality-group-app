@@ -410,6 +410,31 @@ Reglas:
 - Borra: solo `admin`.
 - `sales` y `auditor` no tienen acceso.
 
+### `remissions/{id}`
+
+Remisión de transporte: el papel que lleva el conductor cuando saca mercancía
+de la bodega. Independiente de ventas e inventario (la mercancía es texto
+libre). Solo la maneja el admin.
+
+```
+consecutive:     string     // REM-001, de counters/remissions_consecutive
+date:            timestamp
+originCompany:   string     // prellenado con la última remisión
+originCity:      string
+recipient:       string     // destinatario
+destinationCity: string
+goods:           string     // texto libre
+driverName:      string
+driverIdNumber:  string     // cédula
+driverPhone:     string
+plate:           string     // mayúsculas, sin espacios
+createdBy / createdByName / createdAt / updatedAt
+```
+
+Reglas: lee, crea, edita y borra solo `admin`. El consecutivo usa el contador
+genérico `counters/remissions_consecutive` (también solo admin). El PDF (media
+hoja) se arma en el cliente con `RemissionPdf`, no se guarda.
+
 ### `mail/{id}`
 
 Colección que consume la extensión oficial de Firebase

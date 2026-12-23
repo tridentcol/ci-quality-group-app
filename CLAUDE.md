@@ -134,6 +134,7 @@ ci-quality-group/
 │   │   ├── hours/             # control de horas + motor de cálculo
 │   │   ├── home/              # menú de módulos para quien tiene más de uno
 │   │   ├── expenses/          # gastos de bodega (descripción, monto, quién pagó, foto)
+│   ├── remissions/        # remisiones de transporte en PDF (solo admin, /admin/remissions)
 │   │   ├── material/          # control de ingreso de material (fotos, proveedor)
 │   │   └── workers/           # CRUD de trabajadores
 │   └── shared/                # widgets y services reutilizables entre features

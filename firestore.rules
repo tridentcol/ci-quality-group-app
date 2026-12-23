@@ -474,6 +474,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Remisiones de transporte ----------
+    // Solo el admin las crea, ve, edita y borra. El consecutivo REM-XXX usa
+    // el contador genérico de `counters` (también solo admin).
+    match /remissions/{rid} {
+      allow read, write: if isAdmin();
+    }
+
     // ---------- Mail (consume la extensión firestore-send-email) ----------
     // El cliente solo puede ENCOLAR un correo — nunca leerlo, editarlo ni
     // borrarlo (eso lo gestiona la extensión, que corre con privilegios

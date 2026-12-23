@@ -25,6 +25,10 @@ import '../../features/admin/presentation/sales_delegation_screen.dart';
 import '../../features/admin/presentation/user_form_screen.dart';
 import '../../features/admin/presentation/users_screen.dart';
 import '../../features/admin/presentation/work_schedule_settings_screen.dart';
+import '../../features/remissions/data/remissions_repository.dart';
+import '../../features/remissions/presentation/remission_detail_screen.dart';
+import '../../features/remissions/presentation/remission_form_screen.dart';
+import '../../features/remissions/presentation/remissions_list_screen.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/data/users_repository.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -233,6 +237,30 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'sales',
                 builder: (_, __) => const SalesListScreen(),
+              ),
+              GoRoute(
+                path: 'remissions',
+                builder: (_, __) => const RemissionsListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, __) => const RemissionFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => RemissionDetailScreen(
+                      remissionId: state.pathParameters['id']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        builder: (_, state) => _EditRemissionRoute(
+                          remissionId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               GoRoute(
                 path: 'profit',
@@ -597,6 +625,19 @@ class _EditExpenseRoute extends ConsumerWidget {
       async: ref.watch(expenseByIdProvider(expenseId)),
       notFoundLabel: 'Gasto no encontrado.',
       onData: (e) => ExpenseFormScreen(editingExpense: e),
+    );
+  }
+}
+
+class _EditRemissionRoute extends ConsumerWidget {
+  const _EditRemissionRoute({required this.remissionId});
+  final String remissionId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _asyncEntityScreen(
+      async: ref.watch(remissionByIdProvider(remissionId)),
+      notFoundLabel: 'Remisión no encontrada.',
+      onData: (r) => RemissionFormScreen(editing: r),
     );
   }
 }
