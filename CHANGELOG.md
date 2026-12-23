@@ -7,8 +7,9 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Sin publicar]
+## [1.18.1+36] — 2026-12-23
 
+- **Material nuevo sin duplicados:** al escribir un material o un cliente nuevo y confirmar con el teclado, ya no se guarda dos veces en la lista.
 - **Material nuevo, más claro:** el campo Material de la venta y de las salidas/ingresos de material dice "Si no está en la lista, escríbelo y queda agregado" (solo si la lista deja escribir). Así cada quien puede agregar un material sencillo sin pedirlo.
 
 ## [1.18.0+35] — 2026-12-23

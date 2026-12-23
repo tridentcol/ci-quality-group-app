@@ -231,6 +231,12 @@ class _FreeTextFieldState extends State<_FreeTextField> {
   /// Visible solo cuando hay match parcial (parecido, no idéntico).
   String? _didYouMean;
 
+  /// Textos (normalizados) que este campo ya guardó como sugerencia. Evita
+  /// crear el mismo material dos veces: confirmar con el teclado y luego
+  /// salir del campo dispara `_resolveOnBlur` dos veces, y la lista de
+  /// valores todavía no trae el recién creado.
+  final Set<String> _created = {};
+
   @override
   void initState() {
     super.initState();
@@ -281,10 +287,13 @@ class _FreeTextFieldState extends State<_FreeTextField> {
 
     // No hay match exacto. Si es nuevo, lo guardamos como sugerencia.
     // (El admin lo aprobará después editándolo o lo borrará.)
+    final key = normalizeForMatch(text);
+    if (!_created.add(key)) return;
     try {
       await widget.onCreateSuggestion(text);
     } catch (_) {
       // No bloqueamos el flujo del formulario si falla la sugerencia.
+      _created.remove(key);
     }
   }
 
