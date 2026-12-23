@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Sin publicar]
+## [1.18.0+35] — 2026-12-23
 
 - **Entregas pendientes (en bodega):** una salida de material se puede dejar **pendiente de entrega**: en "Registrar salida" se elige "Queda en bodega" (la foto es opcional por ahora). Cuando el material sale, se abre la salida, se toca "Marcar como entregada" y se pone la fecha de entrega y la foto. Mientras está pendiente no suma en los totales de material ni en el informe del día; al entregarla cuenta ese día y avisa a gerencia. Cualquiera que opere material puede entregarla, aunque pasen días. Reglas de Firestore ajustadas (hay que desplegar `firestore:rules`).
 - **Aviso de pendientes:** arriba de la lista de Material y de Ventas aparece "N salidas / ventas pendientes de entrega"; un toque las muestra todas, sin importar la fecha. En Material hay además el filtro "Pendientes de entrega".
