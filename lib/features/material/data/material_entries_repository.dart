@@ -58,8 +58,7 @@ class MaterialEntriesRepository {
     required String kind,
     required Uint8List bytes,
   }) async {
-    final ref =
-        _storage.ref().child('material_entries/$entryId/$kind.jpg');
+    final ref = _storage.ref().child('material_entries/$entryId/$kind.jpg');
     await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
     return ref.getDownloadURL();
   }
@@ -85,6 +84,7 @@ class MaterialEntriesRepository {
     String? notes,
     required String createdBy,
     required String createdByName,
+    bool pendingDelivery = false,
   }) async {
     final now = AppClock.now();
     final counterRef = _counterRefFor(type);
@@ -115,6 +115,7 @@ class MaterialEntriesRepository {
         createdByName: createdByName,
         createdAt: now,
         editableUntil: now.add(const Duration(hours: 24)),
+        pendingDelivery: pendingDelivery,
       );
 
       txn.set(counterRef, {'value': next}, SetOptions(merge: true));
@@ -126,7 +127,11 @@ class MaterialEntriesRepository {
         type: isIngreso
             ? NotificationType.materialEntryCreated
             : NotificationType.materialExitCreated,
-        title: isIngreso ? 'Nuevo ingreso de material' : 'Nueva salida de material',
+        title: isIngreso
+            ? 'Nuevo ingreso de material'
+            : pendingDelivery
+                ? 'Nueva salida pendiente de entrega'
+                : 'Nueva salida de material',
         body: '${entry.consecutive} — ${entry.counterpartyName}, '
             '${formatQuantity(quantity)} $unit de ${entry.displayLabel}',
         actorUid: createdBy,
@@ -138,31 +143,94 @@ class MaterialEntriesRepository {
       return entry;
     });
 
-    // Correo: best-effort, DELIBERADAMENTE fuera de la transacción de
-    // arriba. Es una notificación secundaria (gerencia también se
-    // entera por la campanita in-app, que sí va en la transacción) —
-    // si falla por lo que sea (regla de destinatarios, red, la
-    // extensión sin configurar todavía), el ingreso/salida ya quedó
-    // guardado igual. Nunca debe poder tumbar el registro del
-    // movimiento físico.
+    // Una salida pendiente avisa por correo cuando se entrega, con su foto.
+    if (!pendingDelivery) await _sendMail(entry);
+
+    return entry;
+  }
+
+  /// Correo: best-effort, DELIBERADAMENTE fuera de la transacción de
+  /// creación. Es una notificación secundaria (gerencia también se
+  /// entera por la campanita in-app, que sí va en la transacción) — si
+  /// falla por lo que sea (regla de destinatarios, red, la extensión sin
+  /// configurar todavía), el movimiento ya quedó guardado igual. Nunca
+  /// debe poder tumbar el registro del movimiento físico.
+  Future<void> _sendMail(MaterialEntry entry) async {
     try {
       final recipientEmails = await _fetchRecipientEmails();
-      if (recipientEmails.isNotEmpty) {
-        final isIngreso = type == MaterialMovementType.ingreso;
-        await _firestore.collection(FirestorePaths.mail).doc().set({
-          'to': recipientEmails,
-          'message': {
-            'subject': '${isIngreso ? 'Nuevo ingreso' : 'Nueva salida'} de '
-                'material — ${entry.consecutive} (${entry.counterpartyName})',
-            'html': _buildMailHtml(entry),
-          },
-        });
-      }
+      if (recipientEmails.isEmpty) return;
+      final isIngreso = entry.type == MaterialMovementType.ingreso;
+      await _firestore.collection(FirestorePaths.mail).doc().set({
+        'to': recipientEmails,
+        'message': {
+          'subject': '${isIngreso ? 'Nuevo ingreso' : 'Nueva salida'} de '
+              'material — ${entry.consecutive} (${entry.counterpartyName})',
+          'html': _buildMailHtml(entry),
+        },
+      });
     } catch (_) {
       // Silencioso a propósito — ver comentario arriba.
     }
+  }
 
-    return entry;
+  /// Marca como entregada una salida que estaba pendiente: fija la fecha y
+  /// hora de la entrega (que pasa a ser la `date` del movimiento, para que
+  /// cuente ese día), guarda la foto de la entrega y avisa a gerencia.
+  /// [photo] puede ir vacía solo en una carga tardía.
+  Future<void> markDelivered(
+    MaterialEntry entry, {
+    required DateTime deliveredAt,
+    Uint8List? photo,
+    required String actorUid,
+    required String actorName,
+  }) async {
+    final photoUrl = photo == null
+        ? entry.materialPhotoUrl
+        : await uploadPhoto(entryId: entry.id, kind: 'material', bytes: photo);
+    await _col.doc(entry.id).update({
+      'pendingDelivery': false,
+      'date': Timestamp.fromDate(AppClock.toInstant(deliveredAt)),
+      'deliveredAt': Timestamp.fromDate(AppClock.toInstant(deliveredAt)),
+      'deliveredByName': actorName,
+      'materialPhotoUrl': photoUrl,
+      'updatedAt': Timestamp.fromDate(AppClock.toInstant(AppClock.now())),
+    });
+    try {
+      await _notifications.emit(
+        type: NotificationType.materialExitCreated,
+        title: 'Salida entregada',
+        body: '${entry.consecutive} — ${entry.counterpartyName}, '
+            '${formatQuantity(entry.quantity)} ${entry.unit} de '
+            '${entry.displayLabel}',
+        actorUid: actorUid,
+        actorName: actorName,
+        targetRoles: const [AppRole.admin],
+        data: {'materialEntryId': entry.id},
+      );
+    } catch (_) {
+      // La entrega ya quedó guardada; el aviso es secundario.
+    }
+    await _sendMail(
+      MaterialEntry(
+        id: entry.id,
+        consecutive: entry.consecutive,
+        type: entry.type,
+        date: deliveredAt,
+        material: entry.material,
+        materialVariant: entry.materialVariant,
+        quantity: entry.quantity,
+        unit: entry.unit,
+        clientName: entry.clientName,
+        originDescription: entry.originDescription,
+        vehicleRef: entry.vehicleRef,
+        materialPhotoUrl: photoUrl,
+        originPhotoUrl: entry.originPhotoUrl,
+        notes: entry.notes,
+        createdBy: entry.createdBy,
+        createdByName: entry.createdByName,
+        createdAt: entry.createdAt,
+      ),
+    );
   }
 
   /// Edición simple de campos no financieros. Las fotos no se pueden
@@ -206,7 +274,8 @@ class MaterialEntriesRepository {
   /// que no es grave (no aparece en ningún lado de la app).
   Future<void> deleteEntry(String id) async {
     try {
-      final files = await _storage.ref().child('material_entries/$id').listAll();
+      final files =
+          await _storage.ref().child('material_entries/$id').listAll();
       await Future.wait(files.items.map((f) => f.delete()));
     } catch (_) {
       // Ver comentario arriba.
@@ -215,7 +284,10 @@ class MaterialEntriesRepository {
     // Solo admin borra ingresos y es quien puede borrar su costo; para una
     // salida no existe el doc y el delete es un no-op.
     try {
-      await _firestore.collection(FirestorePaths.materialCosts).doc(id).delete();
+      await _firestore
+          .collection(FirestorePaths.materialCosts)
+          .doc(id)
+          .delete();
     } catch (_) {}
   }
 
@@ -272,11 +344,13 @@ class MaterialEntriesRepository {
 
   String _buildMailHtml(MaterialEntry entry) {
     final isIngreso = entry.type == MaterialMovementType.ingreso;
-    final photos = StringBuffer()
-      ..write(
+    final photos = StringBuffer();
+    if (entry.materialPhotoUrl.isNotEmpty) {
+      photos.write(
         '<p><strong>Foto del material:</strong><br>'
         '<img src="${_esc.convert(entry.materialPhotoUrl)}" style="max-width:480px;"></p>',
       );
+    }
     if (entry.originPhotoUrl != null) {
       photos.write(
         '<p><strong>${isIngreso ? 'Foto de procedencia' : 'Foto de destino'}:</strong><br>'

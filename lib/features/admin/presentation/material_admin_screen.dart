@@ -7,6 +7,7 @@ import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/pending_delivery_banner.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
 import '../../material/data/material_entries_repository.dart';
 import '../../material/data/material_metrics.dart';
@@ -35,6 +36,7 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
   late DateTime _end;
   _MaterialView _view = _MaterialView.ingresos;
   bool _movements = false;
+  bool _openPending = false;
 
   @override
   void initState() {
@@ -48,6 +50,10 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
   Widget build(BuildContext context) {
     final range = MaterialDateRange(start: _start, end: _end);
     final entriesAsync = ref.watch(materialEntriesByRangeProvider(range));
+    final pendingCount = (ref.watch(materialHistoryProvider).valueOrNull ??
+            const <MaterialEntry>[])
+        .where((e) => e.isPending)
+        .length;
 
     return Scaffold(
       drawer: adminDrawerOrNull(context, '/admin/material'),
@@ -78,13 +84,31 @@ class _MaterialAdminScreenState extends ConsumerState<MaterialAdminScreen> {
                   ),
                 ],
                 selected: {_movements},
-                onSelectionChanged: (v) => setState(() => _movements = v.first),
+                onSelectionChanged: (v) => setState(() {
+                  _movements = v.first;
+                  _openPending = false;
+                }),
               ),
             ),
           ),
           if (_movements)
-            const Expanded(child: MaterialSearchView())
+            Expanded(
+              child: MaterialSearchView(
+                key: ValueKey('mov-$_openPending'),
+                initialPending: _openPending,
+              ),
+            )
           else ...[
+            if (pendingCount > 0)
+              PendingDeliveryBanner(
+                label: pendingCount == 1
+                    ? '1 salida pendiente de entrega'
+                    : '$pendingCount salidas pendientes de entrega',
+                onTap: () => setState(() {
+                  _openPending = true;
+                  _movements = true;
+                }),
+              ),
             RangeFilterBar(
               start: _start,
               end: _end,

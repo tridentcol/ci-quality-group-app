@@ -364,8 +364,12 @@ class _DeliveryCard extends StatelessWidget {
                   ),
                   child: Text(
                     sale.delivery!.label,
-                    style: theme.textTheme.labelMedium
-                        ?.copyWith(color: color, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: delivered
+                          ? color
+                          : AppColors.warningInk(theme.brightness),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -398,6 +402,16 @@ class _DeliveryCard extends StatelessWidget {
               Text(
                 'Cada material entregado quedó como salida en Control de '
                 'material.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                ),
+              ),
+            ],
+            if (!delivered) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Este material sigue en la bodega. Cuando salga, márcala como '
+                'entregada: se pone la fecha de entrega y se toma la foto.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                 ),

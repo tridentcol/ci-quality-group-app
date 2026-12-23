@@ -65,6 +65,9 @@ class _MaterialEntryFormScreenState
   Uint8List? _materialPhoto;
   Uint8List? _originPhoto;
 
+  /// Salida que queda en la bodega sin entregar todavía (standby).
+  bool _pending = false;
+
   bool _submitting = false;
   String? _error;
 
@@ -201,6 +204,7 @@ class _MaterialEntryFormScreenState
     if (form == null || !form.validate()) return;
     // Un registro tardío (de un día anterior) puede ir sin foto.
     if (!_isEditing &&
+        !_pending &&
         _materialPhoto == null &&
         !CashEditWindow.isLate(_date, AppClock.now())) {
       setState(() => _error = 'Falta la foto del material.');
@@ -276,6 +280,7 @@ class _MaterialEntryFormScreenState
         notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
         createdBy: profile.uid,
         createdByName: profile.fullName,
+        pendingDelivery: _pending && !_isIngreso,
       );
       await _saveCostForNew(entryRef.id, profile.uid, profile.fullName);
 
@@ -315,7 +320,9 @@ class _MaterialEntryFormScreenState
                   : Text(
                       _isEditing
                           ? 'Guardar cambios'
-                          : 'Registrar ${_isIngreso ? 'ingreso' : 'salida'}',
+                          : _pending
+                              ? 'Dejar salida pendiente'
+                              : 'Registrar ${_isIngreso ? 'ingreso' : 'salida'}',
                     ),
             ),
           ),
@@ -346,6 +353,13 @@ class _MaterialEntryFormScreenState
                     child: Text(formatDate(_date)),
                   ),
                 ),
+                if (!_isIngreso && !_isEditing) ...[
+                  const SizedBox(height: 16),
+                  _DeliveryChoice(
+                    pending: _pending,
+                    onChanged: (v) => setState(() => _pending = v),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 if (_isIngreso)
                   MasterListField(
@@ -439,8 +453,10 @@ class _MaterialEntryFormScreenState
                   ),
                 ] else
                   PhotoPickerField(
-                    label: 'Foto del material',
-                    required: true,
+                    label: _pending
+                        ? 'Foto del material (opcional por ahora)'
+                        : 'Foto del material',
+                    required: !_pending,
                     onChanged: (bytes) =>
                         setState(() => _materialPhoto = bytes),
                   ),
@@ -575,6 +591,56 @@ class _OptionalGroup extends StatelessWidget {
           children: children,
         ),
       ),
+    );
+  }
+}
+
+/// Elige si la salida ya se entregó o se queda en la bodega esperando.
+class _DeliveryChoice extends StatelessWidget {
+  const _DeliveryChoice({required this.pending, required this.onChanged});
+
+  final bool pending;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('¿El material ya salió?', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: false,
+                icon: Icon(Icons.local_shipping_outlined),
+                label: Text('Ya se entregó'),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: Icon(Icons.hourglass_top_outlined),
+                label: Text('Queda en bodega'),
+              ),
+            ],
+            selected: {pending},
+            onSelectionChanged: (v) => onChanged(v.first),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          pending
+              ? 'Queda pendiente de entrega. Cuando salga, ábrela, márcala '
+                  'como entregada y toma la foto de la entrega.'
+              : 'Se registra ahora con la foto del material.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+          ),
+        ),
+      ],
     );
   }
 }

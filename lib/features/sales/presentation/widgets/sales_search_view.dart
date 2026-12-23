@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/roles.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../shared/widgets/empty_state.dart';
+import '../../../../shared/widgets/pending_delivery_banner.dart';
 import '../../../../shared/widgets/range_filter_bar.dart';
 import '../../../../shared/widgets/search_filter_header.dart';
 import '../../../auth/data/auth_repository.dart';
@@ -185,6 +186,8 @@ class _SalesSearchViewState extends ConsumerState<SalesSearchView> {
         profile != null && (profile.isAdmin || profile.can(AppModule.cashier));
 
     final results = _filters.apply(all);
+    final pendingDeliveries =
+        all.where((s) => DeliveryFilter.pending.matches(s)).length;
 
     // Un solo cliente en los resultados → su resumen e historial.
     final clients =
@@ -202,6 +205,21 @@ class _SalesSearchViewState extends ConsumerState<SalesSearchView> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           if (widget.header != null) SliverToBoxAdapter(child: widget.header),
+          if (pendingDeliveries > 0 &&
+              _filters.delivery != DeliveryFilter.pending)
+            SliverToBoxAdapter(
+              child: PendingDeliveryBanner(
+                label: pendingDeliveries == 1
+                    ? '1 venta con entrega pendiente'
+                    : '$pendingDeliveries ventas con entrega pendiente',
+                onTap: () => setState(
+                  () => _filters = _filters.copyWith(
+                    delivery: DeliveryFilter.pending,
+                    clearRange: !_external,
+                  ),
+                ),
+              ),
+            ),
           SliverToBoxAdapter(
             child: SearchFilterHeader(
               hint: 'Buscar en ventas…',

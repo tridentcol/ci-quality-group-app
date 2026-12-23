@@ -294,6 +294,14 @@ contador (`counters/material_entries_consecutive` y
 | `updatedAt`           | Timestamp? |                                          |
 | `editableUntil`       | Timestamp? | `createdAt + 24h`, mismo patrón que sales/hours. |
 | `saleId` / `saleConsecutive` | String? | Venta que generó esta salida (`null` si se registró a mano). Ver "Sincronización venta → salida". |
+| `pendingDelivery`     | bool       | `true` en una salida registrada a mano que sigue en la bodega ("standby"): sin foto obligatoria, no cuenta en totales ni en el informe del día. Ausente = `false`. |
+| `deliveredAt` / `deliveredByName` | Timestamp? / String? | Solo si la salida estuvo pendiente: cuándo y quién la entregó. Al entregarla, `date` pasa a ser `deliveredAt` y `materialPhotoUrl` la foto de la entrega. |
+
+**Salida pendiente de entrega.** Se crea con `pendingDelivery: true` y
+`materialPhotoUrl: ''`. Cualquiera que opere material la entrega (sin límite de
+24 h): `MaterialEntriesRepository.markDelivered` fija fecha y foto y avisa a
+gerencia. `MaterialMetrics.compute` y `DaySummary.compute` ignoran las
+pendientes. En Ventas el equivalente ya existía (`deliveryStatus`).
 
 `MaterialEntry.counterpartyName` (getter, no persistido) devuelve
 `providerName` o `clientName` según el `type` — lo usan el dashboard y

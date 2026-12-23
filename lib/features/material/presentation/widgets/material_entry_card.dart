@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../domain/material_entry.dart';
@@ -10,7 +11,8 @@ import '../../domain/material_entry.dart';
 /// `MaterialAdminScreen` (dashboard de gerencia) — mismo look en
 /// ambos lados.
 class MaterialEntryCard extends StatelessWidget {
-  const MaterialEntryCard({super.key, required this.entry, required this.onTap});
+  const MaterialEntryCard(
+      {super.key, required this.entry, required this.onTap,});
 
   final MaterialEntry entry;
   final VoidCallback onTap;
@@ -30,18 +32,30 @@ class MaterialEntryCard extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      entry.materialPhotoUrl,
-                      width: 56,
-                      height: 56,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 56,
-                        height: 56,
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        child: const Icon(Icons.inventory_2_outlined),
-                      ),
-                    ),
+                    child: entry.materialPhotoUrl.isEmpty
+                        ? Container(
+                            width: 56,
+                            height: 56,
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              entry.isPending
+                                  ? Icons.hourglass_top_outlined
+                                  : Icons.inventory_2_outlined,
+                            ),
+                          )
+                        : Image.network(
+                            entry.materialPhotoUrl,
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 56,
+                              height: 56,
+                              color:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              child: const Icon(Icons.inventory_2_outlined),
+                            ),
+                          ),
                   ),
                   Positioned(
                     right: -2,
@@ -53,7 +67,8 @@ class MaterialEntryCard extends StatelessWidget {
                             ? const Color(0xFF2E7D32)
                             : const Color(0xFFE6A100),
                         shape: BoxShape.circle,
-                        border: Border.all(color: theme.colorScheme.surface, width: 2),
+                        border: Border.all(
+                            color: theme.colorScheme.surface, width: 2,),
                       ),
                       child: Icon(
                         entry.type == MaterialMovementType.ingreso
@@ -81,14 +96,22 @@ class MaterialEntryCard extends StatelessWidget {
                     Text(
                       '${entry.displayLabel} · ${formatQuantity(entry.quantity)} ${entry.unit}',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                     ),
                     const SizedBox(height: 2),
+                    if (entry.isPending) ...[
+                      const PendingPill(text: 'Pendiente de entrega · en bodega'),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
-                      formatDateTime(entry.date),
+                      entry.isPending
+                          ? 'Registrada el ${formatDateTime(entry.date)}'
+                          : formatDateTime(entry.date),
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
                   ],
@@ -101,6 +124,42 @@ class MaterialEntryCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Etiqueta ámbar con ícono y texto: "Pendiente de entrega".
+class PendingPill extends StatelessWidget {
+  const PendingPill({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = AppColors.warningInk(theme.brightness);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.hourglass_top_outlined, size: 14, color: ink),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -72,7 +72,9 @@ class MaterialMetrics {
         byMaterial: {},
       );
 
-  factory MaterialMetrics.compute(List<MaterialEntry> entries) {
+  factory MaterialMetrics.compute(List<MaterialEntry> all) {
+    // Una salida pendiente de entrega todavía no salió de la bodega.
+    final entries = all.where((e) => !e.isPending).toList();
     if (entries.isEmpty) return MaterialMetrics.empty();
 
     final byCompany =

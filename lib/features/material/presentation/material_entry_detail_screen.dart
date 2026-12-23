@@ -1,16 +1,24 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/centered_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/roles.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
+import '../../../core/utils/errors.dart';
 import '../../../core/utils/money.dart';
+import '../../cashier/domain/cash_edit_window.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/material_costs_repository.dart';
 import '../data/material_entries_repository.dart';
 import '../domain/material_entry.dart';
+import 'widgets/material_entry_card.dart';
+import 'widgets/photo_picker_field.dart';
 
 class MaterialEntryDetailScreen extends ConsumerWidget {
   const MaterialEntryDetailScreen({super.key, required this.entryId});
@@ -51,6 +59,14 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
                         profile.uid == entry.createdBy &&
                         entry.isEditable));
             final canDelete = !entry.isFromSale && (profile?.isAdmin ?? false);
+            // Una salida pendiente sin fotos no muestra el cuadro vacío.
+            final showPhotos = !(entry.isPending &&
+                entry.materialPhotoUrl.isEmpty &&
+                entry.originPhotoUrl == null);
+            final canDeliver = entry.isPending &&
+                profile != null &&
+                (profile.isAdmin ||
+                    profile.can(AppModule.material, Access.operate));
 
             // En desktop (pantalla ancha), sin este límite las fotos —
             // que están en un Row con Expanded + AspectRatio 1:1 — crecen
@@ -79,27 +95,40 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _PhotoCard(
-                            label: 'Material',
-                            url: entry.materialPhotoUrl,
-                          ),
-                        ),
-                        if (entry.originPhotoUrl != null) ...[
-                          const SizedBox(width: 12),
+                    if (entry.isPending) ...[
+                      _PendingCard(
+                        entry: entry,
+                        onDeliver: canDeliver
+                            ? () => _openDeliverSheet(context, ref, entry)
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (showPhotos)
+                      Row(
+                        children: [
                           Expanded(
                             child: _PhotoCard(
-                              label: entry.type == MaterialMovementType.ingreso
-                                  ? 'Procedencia'
-                                  : 'Destino',
-                              url: entry.originPhotoUrl!,
+                              label: entry.isPending
+                                  ? 'Material (sin foto todavía)'
+                                  : 'Material',
+                              url: entry.materialPhotoUrl,
                             ),
                           ),
+                          if (entry.originPhotoUrl != null) ...[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _PhotoCard(
+                                label:
+                                    entry.type == MaterialMovementType.ingreso
+                                        ? 'Procedencia'
+                                        : 'Destino',
+                                url: entry.originPhotoUrl!,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
+                      ),
                     const SizedBox(height: 20),
                     Card(
                       child: Padding(
@@ -148,6 +177,11 @@ class MaterialEntryDetailScreen extends ConsumerWidget {
                               label: 'Registrado por',
                               value: entry.createdByName,
                             ),
+                            if (entry.deliveredAt != null)
+                              _DetailRow(
+                                label: 'Entregada el',
+                                value: formatDateTime(entry.deliveredAt!),
+                              ),
                           ],
                         ),
                       ),
@@ -272,6 +306,25 @@ class _PhotoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (url.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Container(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.image_not_supported_outlined),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+    }
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () => Navigator.of(context).push(
@@ -317,6 +370,207 @@ class _PhotoViewerPage extends StatelessWidget {
       body: Center(
         child: InteractiveViewer(
           child: Image.network(url),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aviso de que la salida sigue en la bodega, con el botón para entregarla.
+class _PendingCard extends StatelessWidget {
+  const _PendingCard({required this.entry, this.onDeliver});
+
+  final MaterialEntry entry;
+  final VoidCallback? onDeliver;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: AppColors.warning.withValues(alpha: 0.12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const PendingPill(text: 'Pendiente de entrega · en bodega'),
+            const SizedBox(height: 10),
+            Text(
+              'Este material sigue en la bodega. Cuando salga, márcala como '
+              'entregada: se pone la fecha de entrega y se toma la foto.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (onDeliver != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onDeliver,
+                  icon: const Icon(Icons.local_shipping_outlined),
+                  label: const Text('Marcar como entregada'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _openDeliverSheet(
+  BuildContext context,
+  WidgetRef ref,
+  MaterialEntry entry,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+      child: _DeliverSheet(entry: entry),
+    ),
+  );
+}
+
+/// Fecha y hora de la entrega (ya propuestas con el momento) y la foto.
+class _DeliverSheet extends ConsumerStatefulWidget {
+  const _DeliverSheet({required this.entry});
+
+  final MaterialEntry entry;
+
+  @override
+  ConsumerState<_DeliverSheet> createState() => _DeliverSheetState();
+}
+
+class _DeliverSheetState extends ConsumerState<_DeliverSheet> {
+  DateTime _at = AppClock.now();
+  Uint8List? _photo;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _pickDateTime() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _at,
+      firstDate: CashEditWindow.pickerFirst(AppClock.now(), _at),
+      lastDate: AppClock.now().add(const Duration(days: 1)),
+      helpText: 'Fecha de la entrega',
+      confirmText: 'Aceptar',
+      cancelText: 'Cancelar',
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_at),
+      helpText: 'Hora de la entrega',
+      confirmText: 'Aceptar',
+      cancelText: 'Cancelar',
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
+  }
+
+  Future<void> _save() async {
+    if (_photo == null && !CashEditWindow.isLate(_at, AppClock.now())) {
+      setState(() => _error = 'Toma la foto de la entrega.');
+      return;
+    }
+    final profile = ref.read(currentProfileProvider).valueOrNull;
+    if (profile == null) {
+      setState(() => _error = 'No se pudo identificar tu sesión.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(materialEntriesRepositoryProvider).markDelivered(
+            widget.entry,
+            deliveredAt: _at,
+            photo: _photo,
+            actorUid: profile.uid,
+            actorName: profile.fullName,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'No se pudo guardar: ${friendlyError(e)}';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Entregar ${widget.entry.consecutive}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              button: true,
+              label: 'Fecha y hora de la entrega: ${formatDateTime(_at)}. '
+                  'Toca para cambiarla.',
+              excludeSemantics: true,
+              onTap: _pickDateTime,
+              child: InkWell(
+                onTap: _pickDateTime,
+                borderRadius: BorderRadius.circular(12),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Fecha y hora de la entrega',
+                    helperText: 'Cámbiala si la entrega fue antes.',
+                    suffixIcon: Icon(Icons.schedule_outlined),
+                  ),
+                  child: Text(formatDateTime(_at)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            PhotoPickerField(
+              label: 'Foto de la entrega',
+              required: true,
+              onChanged: (bytes) => setState(() => _photo = bytes),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      )
+                    : const Text('Guardar entrega'),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -7,7 +7,8 @@ import 'material_entry.dart';
 enum MovementFilter {
   all('Todos'),
   ingreso('Ingresos'),
-  salida('Salidas');
+  salida('Salidas'),
+  pending('Pendientes de entrega');
 
   const MovementFilter(this.label);
   final String label;
@@ -16,6 +17,7 @@ enum MovementFilter {
         MovementFilter.all => true,
         MovementFilter.ingreso => e.type == MaterialMovementType.ingreso,
         MovementFilter.salida => e.type == MaterialMovementType.salida,
+        MovementFilter.pending => e.isPending,
       };
 
   int count(Iterable<MaterialEntry> entries) => entries.where(matches).length;

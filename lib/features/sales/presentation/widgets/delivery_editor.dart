@@ -130,7 +130,7 @@ class _DeliveryEditorState extends State<DeliveryEditor> {
               ButtonSegment(
                 value: false,
                 icon: Icon(Icons.hourglass_top_outlined),
-                label: Text('Pendiente'),
+                label: Text('Queda en bodega'),
               ),
               ButtonSegment(
                 value: true,
@@ -149,6 +149,16 @@ class _DeliveryEditorState extends State<DeliveryEditor> {
               });
               _notify();
             },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _delivered
+              ? 'Ya salió: pon la fecha y toma la foto de la entrega.'
+              : 'Queda pendiente de entrega. Cuando salga, abre la venta, '
+                  'márcala como entregada y toma la foto.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
           ),
         ),
         if (_delivered) ...[

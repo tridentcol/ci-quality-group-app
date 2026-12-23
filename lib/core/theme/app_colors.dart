@@ -30,6 +30,11 @@ class AppColors {
   static const Color success = Color(0xFF2E7D32);
   static const Color warning = Color(0xFFE6A100);
   static const Color danger = Color(0xFFD64545);
+
+  /// Ámbar legible como texto: el `warning` sobre fondo claro no llega a
+  /// contraste; en modo oscuro sí.
+  static Color warningInk(Brightness brightness) =>
+      brightness == Brightness.dark ? warning : const Color(0xFF7A4F00);
   static const Color info = Color(0xFF2563EB);
 
   /// Paleta cíclica para series de gráficos (donut, líneas múltiples) en

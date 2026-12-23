@@ -318,6 +318,8 @@ class DaySummary {
     required Map<String, num>? costs,
     Set<String> unavailable = const {},
   }) {
+    // Una salida pendiente de entrega todavía no salió de la bodega.
+    material = material.where((m) => !m.isPending).toList();
     final unavail = {...unavailable, if (costs == null) 'costs'};
     final daySales = {for (final s in sales) s.id: s};
     final allSales = {...otherSales, ...daySales};

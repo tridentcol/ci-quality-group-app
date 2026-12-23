@@ -433,7 +433,8 @@ service cloud.firestore {
                 && request.resource.data.get('saleId', null) != null
                 && request.resource.data.type == 'salida'))
         && request.resource.data.type in ['ingreso', 'salida']
-        // Vacía solo en cargas tardías (día anterior), que van sin foto.
+        // Vacía en cargas tardías (día anterior) y en salidas pendientes de
+        // entrega, que van sin foto hasta que se entregan.
         && (request.resource.data.materialPhotoUrl == ''
             || isStorageUrl(request.resource.data.materialPhotoUrl))
         && (
@@ -448,7 +449,11 @@ service cloud.firestore {
             || (can('material', 2)
                 && resource.data.createdBy == request.auth.uid
                 && resource.data.get('editableUntil', request.time) > request.time)
-            || (isSaleLinkedWriter() && resource.data.get('saleId', null) != null))
+            || (isSaleLinkedWriter() && resource.data.get('saleId', null) != null)
+            // Entregar una salida pendiente: cualquiera que opere material, sin
+            // límite de 24 h (el standby puede durar días).
+            || (can('material', 2)
+                && resource.data.get('pendingDelivery', false) == true))
         && request.resource.data.type == resource.data.type
         && request.resource.data.consecutive == resource.data.consecutive;
       allow delete: if isAdmin()

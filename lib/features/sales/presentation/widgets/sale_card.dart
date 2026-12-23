@@ -206,10 +206,12 @@ class _DeliveryLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final delivered = sale.isDelivered;
-    final color = delivered ? AppColors.success : AppColors.warning;
+    final color = delivered
+        ? AppColors.success
+        : AppColors.warningInk(theme.brightness);
     final text = delivered
         ? 'Entregada${sale.deliveredAt == null ? '' : ' · ${formatDateTime(sale.deliveredAt!)}'}'
-        : 'Entrega pendiente';
+        : 'Entrega pendiente · en bodega';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(

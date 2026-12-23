@@ -58,6 +58,9 @@ class MaterialEntry {
     this.editableUntil,
     this.saleId,
     this.saleConsecutive,
+    this.pendingDelivery = false,
+    this.deliveredAt,
+    this.deliveredByName,
   });
 
   final String id;
@@ -81,10 +84,9 @@ class MaterialEntry {
   /// La contraparte del movimiento sin importar el tipo — proveedor en
   /// ingreso, cliente en salida. Lo que usan el dashboard y el correo
   /// para agregar "por empresa".
-  String get counterpartyName =>
-      type == MaterialMovementType.ingreso
-          ? (providerName ?? '')
-          : (clientName ?? '');
+  String get counterpartyName => type == MaterialMovementType.ingreso
+      ? (providerName ?? '')
+      : (clientName ?? '');
 
   /// Texto libre: de dónde viene (ingreso) o hacia dónde va (salida) el
   /// material, ej. "Barranquilla — Recicladora XYZ".
@@ -119,6 +121,17 @@ class MaterialEntry {
 
   bool get isFromSale => saleId != null;
 
+  /// Salida registrada a mano que todavía no salió de la bodega ("standby").
+  /// No cuenta en los totales ni en el informe del día hasta que se entrega;
+  /// al entregarla, `date` pasa a ser el de la entrega.
+  final bool pendingDelivery;
+
+  /// Cuándo se entregó una salida que estuvo pendiente (null si nunca lo estuvo).
+  final DateTime? deliveredAt;
+  final String? deliveredByName;
+
+  bool get isPending => pendingDelivery;
+
   bool get isEditable =>
       editableUntil == null || AppClock.now().isBefore(editableUntil!);
 
@@ -151,6 +164,11 @@ class MaterialEntry {
             : Timestamp.fromDate(AppClock.toInstant(editableUntil!)),
         'saleId': saleId,
         'saleConsecutive': saleConsecutive,
+        'pendingDelivery': pendingDelivery,
+        'deliveredAt': deliveredAt == null
+            ? null
+            : Timestamp.fromDate(AppClock.toInstant(deliveredAt!)),
+        'deliveredByName': deliveredByName,
       };
 
   factory MaterialEntry.fromSnapshot(
@@ -187,6 +205,11 @@ class MaterialEntry {
             ),
       saleId: data['saleId'] as String?,
       saleConsecutive: data['saleConsecutive'] as String?,
+      pendingDelivery: (data['pendingDelivery'] as bool?) ?? false,
+      deliveredAt: data['deliveredAt'] == null
+          ? null
+          : AppClock.fromInstant((data['deliveredAt'] as Timestamp).toDate()),
+      deliveredByName: data['deliveredByName'] as String?,
     );
   }
 }

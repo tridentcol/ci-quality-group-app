@@ -8,6 +8,7 @@ import '../../../core/constants/roles.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/notifications_bell.dart';
+import '../../../shared/widgets/pending_delivery_banner.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/account_menu_button.dart';
 import '../../../shared/widgets/range_filter_bar.dart';
@@ -82,7 +83,10 @@ class MaterialHomeScreen extends ConsumerWidget {
 /// salidas), lo más reciente arriba. Lo usan la pantalla de material y la
 /// pestaña "Movimientos" del admin.
 class MaterialSearchView extends ConsumerStatefulWidget {
-  const MaterialSearchView({super.key});
+  const MaterialSearchView({super.key, this.initialPending = false});
+
+  /// Abre ya filtrada en las salidas pendientes de entrega, de cualquier fecha.
+  final bool initialPending;
 
   @override
   ConsumerState<MaterialSearchView> createState() => _MaterialSearchViewState();
@@ -90,7 +94,9 @@ class MaterialSearchView extends ConsumerStatefulWidget {
 
 class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
   /// Arranca en hoy; el resto de fechas se elige desde los filtros.
-  MaterialFilters _filters = MaterialFilters(range: todayRange());
+  late MaterialFilters _filters = widget.initialPending
+      ? const MaterialFilters(movement: MovementFilter.pending)
+      : MaterialFilters(range: todayRange());
 
   bool get _rangeIsToday =>
       _filters.range != null &&
@@ -144,6 +150,7 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
       data: (all) {
         final results = all.where(_filters.matches).toList()
           ..sort((a, b) => b.date.compareTo(a.date));
+        final pendingCount = all.where((e) => e.isPending).length;
         final inQty =
             results.where((e) => e.type == MaterialMovementType.ingreso).length;
         final outQty = results.length - inQty;
@@ -152,6 +159,20 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              if (pendingCount > 0 &&
+                  _filters.movement != MovementFilter.pending)
+                SliverToBoxAdapter(
+                  child: PendingDeliveryBanner(
+                    label: pendingCount == 1
+                        ? '1 salida pendiente de entrega'
+                        : '$pendingCount salidas pendientes de entrega',
+                    onTap: () => setState(
+                      () => _filters = const MaterialFilters(
+                        movement: MovementFilter.pending,
+                      ),
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: SearchFilterHeader(
                   hint: 'Buscar en material…',
@@ -172,7 +193,8 @@ class _MaterialSearchViewState extends ConsumerState<MaterialSearchView> {
                   onClearAll: () => setState(
                     () => _filters = MaterialFilters(range: todayRange()),
                   ),
-                  summary: '${_filters.range == null ? '' : '${rangeLabel(_filters.range!.start, _filters.range!.end)} · '}'
+                  summary:
+                      '${_filters.range == null ? '' : '${rangeLabel(_filters.range!.start, _filters.range!.end)} · '}'
                       '${results.length} movimiento'
                       '${results.length == 1 ? '' : 's'} · '
                       '$inQty ingreso${inQty == 1 ? '' : 's'}, '
