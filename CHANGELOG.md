@@ -7,7 +7,7 @@ versionado [SemVer](https://semver.org/spec/v2.0.0.html). El número entre `+`
 es el `versionCode` de Android — cada release se sube en uno para que los
 celulares acepten la actualización sobre la versión anterior.
 
-## [Sin publicar]
+## [1.17.0+34] — 2026-12-23
 
 - **Remisiones (solo admin):** módulo nuevo en el menú del administrador para generar la remisión de transporte que lleva el conductor, con el mismo formato que usan en papel (CI Quality Group SAS, NIT 901.361.037-9). Pide fecha, cliente (nombre, NIT, DV, dirección y ciudad de destino), ciudad de origen, tipo de vehículo, hasta 12 renglones de mercancía (descripción, pacas, unidad, peso vacío y lleno, con el neto y el total calculados), conductor (nombre, cédula, teléfono) y placa. Tiene consecutivo propio desde 001 y se descarga o se comparte como PDF en hoja carta, con cuadros en blanco para firmar. Quedan guardadas con buscador y filtro por fechas, y se pueden editar o borrar. Recuerda ciudad de origen, clientes, conductores y descripciones ya usados y los sugiere al escribir. Es independiente de ventas e inventario. Reglas de Firestore: nueva colección `remissions` (hay que desplegar `firestore:rules`).
 
