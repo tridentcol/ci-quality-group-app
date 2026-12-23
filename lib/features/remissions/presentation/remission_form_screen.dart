@@ -411,6 +411,8 @@ class _DriverNameFieldState extends State<_DriverNameField> {
     return RawAutocomplete<_Driver>(
       textEditingController: widget.controller,
       focusNode: _focus,
+      // Hacia arriba: con el teclado abierto, la lista hacia abajo queda tapada.
+      optionsViewOpenDirection: OptionsViewOpenDirection.up,
       displayStringForOption: (d) => d.name,
       optionsBuilder: (value) {
         final q = value.text.trim().toLowerCase();
@@ -428,7 +430,7 @@ class _DriverNameFieldState extends State<_DriverNameField> {
         validator: widget.validator,
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
-        alignment: Alignment.topLeft,
+        alignment: Alignment.bottomLeft,
         child: Material(
           elevation: 4,
           borderRadius: BorderRadius.circular(12),
