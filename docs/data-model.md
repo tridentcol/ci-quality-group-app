@@ -412,28 +412,34 @@ Reglas:
 
 ### `remissions/{id}`
 
-Remisión de transporte: el papel que lleva el conductor cuando saca mercancía
-de la bodega. Independiente de ventas e inventario (la mercancía es texto
-libre). Solo la maneja el admin.
+Remisión de transporte con el formato impreso de CI Quality Group (CI Quality
+Group SAS, NIT 901.361.037-9). Independiente de ventas e inventario: los
+renglones son texto libre. Solo la maneja el admin.
 
 ```
-consecutive:     string     // REM-001, de counters/remissions_consecutive
+consecutive:     string     // "001", de counters/remissions_consecutive
 date:            timestamp
-originCompany:   string     // prellenado con la última remisión
+clientName:      string     // "Señores"
+clientNit / clientDv / clientAddress: string (opcionales)
+clientCity:      string     // ciudad de destino
+internalDoc:     string     // "Dcto. interno", texto libre opcional
 originCity:      string
-recipient:       string     // destinatario
-destinationCity: string
-goods:           string     // texto libre
-driverName:      string
-driverIdNumber:  string     // cédula
-driverPhone:     string
+vehicleType:     string     // opcional
+driverName / driverIdNumber: string; driverPhone: string (opcional)
 plate:           string     // mayúsculas, sin espacios
+items:           [ { description, bales?, unit ("KG"), emptyWeight?, fullWeight? } ]  // hasta 12
+observations:    string
 createdBy / createdByName / createdAt / updatedAt
 ```
 
+El peso neto de cada renglón (lleno − vacío) y el peso total no se guardan: se
+calculan (`RemissionItem.netWeight`, `RemissionData.totalWeight`).
+
 Reglas: lee, crea, edita y borra solo `admin`. El consecutivo usa el contador
-genérico `counters/remissions_consecutive` (también solo admin). El PDF (media
-hoja) se arma en el cliente con `RemissionPdf`, no se guarda.
+genérico `counters/remissions_consecutive` (también solo admin) y arranca en
+001. El PDF (hoja carta, igual al formato en papel) se arma en el cliente con
+`RemissionPdf`, no se guarda. El formulario recuerda clientes, conductores y
+descripciones ya usados para sugerirlos y rellenar sus datos.
 
 ### `mail/{id}`
 

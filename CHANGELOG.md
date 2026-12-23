@@ -9,7 +9,7 @@ celulares acepten la actualización sobre la versión anterior.
 
 ## [Sin publicar]
 
-- **Remisiones (solo admin):** módulo nuevo en el menú del administrador para generar la remisión de transporte que lleva el conductor. Pide origen (empresa y ciudad), destino (destinatario y ciudad), mercancía en texto libre, conductor (nombre, cédula, teléfono) y placa; da un consecutivo REM-001 y se descarga o se comparte como un PDF de media hoja. Quedan guardadas con buscador y filtro por fechas, y se pueden editar o borrar. Recuerda el origen de la última remisión y sugiere conductores ya usados. Es independiente de ventas e inventario. Reglas de Firestore: nueva colección `remissions` (hay que desplegar `firestore:rules`).
+- **Remisiones (solo admin):** módulo nuevo en el menú del administrador para generar la remisión de transporte que lleva el conductor, con el mismo formato que usan en papel (CI Quality Group SAS, NIT 901.361.037-9). Pide fecha, cliente (nombre, NIT, DV, dirección y ciudad de destino), ciudad de origen, tipo de vehículo, hasta 12 renglones de mercancía (descripción, pacas, unidad, peso vacío y lleno, con el neto y el total calculados), conductor (nombre, cédula, teléfono) y placa. Tiene consecutivo propio desde 001 y se descarga o se comparte como PDF en hoja carta, con cuadros en blanco para firmar. Quedan guardadas con buscador y filtro por fechas, y se pueden editar o borrar. Recuerda ciudad de origen, clientes, conductores y descripciones ya usados y los sugiere al escribir. Es independiente de ventas e inventario. Reglas de Firestore: nueva colección `remissions` (hay que desplegar `firestore:rules`).
 
 ## [1.16.1+33] — 2026-12-22
 

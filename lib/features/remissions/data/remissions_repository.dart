@@ -6,7 +6,7 @@ import '../../../core/utils/clock.dart';
 import '../../auth/data/auth_repository.dart';
 import '../domain/remission.dart';
 
-/// Acceso a la colección `remissions`. El consecutivo `REM-XXX` sale de un
+/// Acceso a la colección `remissions`. El consecutivo (001, 002…) sale de un
 /// contador atómico, igual que ventas y movimientos de material.
 class RemissionsRepository {
   RemissionsRepository(this._firestore);
@@ -20,20 +20,8 @@ class RemissionsRepository {
       .collection(FirestorePaths.counters)
       .doc(FirestorePaths.remissionsCounter);
 
-  static String formatConsecutive(int n) =>
-      'REM-${n.toString().padLeft(3, '0')}';
-
-  Future<Remission> create({
-    required DateTime date,
-    required String originCompany,
-    required String originCity,
-    required String recipient,
-    required String destinationCity,
-    required String goods,
-    required String driverName,
-    required String driverIdNumber,
-    required String driverPhone,
-    required String plate,
+  Future<Remission> create(
+    RemissionData data, {
     required String createdBy,
     required String createdByName,
   }) {
@@ -43,17 +31,8 @@ class RemissionsRepository {
       final next = ((snap.data()?['value'] as num?)?.toInt() ?? 0) + 1;
       final remission = Remission(
         id: ref.id,
-        consecutive: formatConsecutive(next),
-        date: date,
-        originCompany: originCompany,
-        originCity: originCity,
-        recipient: recipient,
-        destinationCity: destinationCity,
-        goods: goods,
-        driverName: driverName,
-        driverIdNumber: driverIdNumber,
-        driverPhone: driverPhone,
-        plate: plate,
+        consecutive: Remission.formatConsecutive(next),
+        data: data,
         createdBy: createdBy,
         createdByName: createdByName,
         createdAt: AppClock.now(),
@@ -64,30 +43,9 @@ class RemissionsRepository {
     });
   }
 
-  Future<void> update(
-    String id, {
-    required DateTime date,
-    required String originCompany,
-    required String originCity,
-    required String recipient,
-    required String destinationCity,
-    required String goods,
-    required String driverName,
-    required String driverIdNumber,
-    required String driverPhone,
-    required String plate,
-  }) {
+  Future<void> update(String id, RemissionData data) {
     return _col.doc(id).update({
-      'date': Timestamp.fromDate(AppClock.toInstant(date)),
-      'originCompany': originCompany,
-      'originCity': originCity,
-      'recipient': recipient,
-      'destinationCity': destinationCity,
-      'goods': goods,
-      'driverName': driverName,
-      'driverIdNumber': driverIdNumber,
-      'driverPhone': driverPhone,
-      'plate': plate,
+      ...data.toMap(),
       'updatedAt': Timestamp.fromDate(AppClock.toInstant(AppClock.now())),
     });
   }

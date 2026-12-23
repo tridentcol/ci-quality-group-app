@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/clock.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/errors.dart';
+import '../../../core/utils/money.dart';
 import '../../../shared/services/xlsx_export_service.dart';
 import '../../../shared/widgets/centered_content.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -32,14 +32,15 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      final bytes = await RemissionPdf.build(r, generatedAt: AppClock.now());
+      final bytes = await RemissionPdf.build(r);
       if (!mounted) return;
       await XlsxExportService.deliverPdf(
         context: context,
         bytes: bytes,
         filename: RemissionPdf.filenameFor(r),
-        subject: 'Remisión ${r.consecutive} — ${r.originCompany}',
-        message: 'Remisión ${r.consecutive} del ${formatDate(r.date)}.',
+        subject: 'Remisión No. ${r.consecutive} — CI Quality Group',
+        message:
+            'Remisión No. ${r.consecutive} del ${formatDate(r.data.date)}.',
       );
     } catch (e) {
       messenger.showSnackBar(
@@ -56,7 +57,8 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
     final ok = await showConfirmDialog(
       context,
       title: 'Borrar remisión',
-      message: '¿Borrar la remisión ${r.consecutive}? Si ya se le entregó al '
+      message:
+          '¿Borrar la remisión No. ${r.consecutive}? Si ya se le entregó al '
           'conductor, el PDF que tiene sigue existiendo. No se puede deshacer.',
       confirmLabel: 'Borrar',
       destructive: true,
@@ -83,7 +85,7 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(r?.consecutive ?? 'Remisión'),
+        title: Text(r == null ? 'Remisión' : 'Remisión No. ${r.consecutive}'),
         actions: [
           if (r != null) ...[
             IconButton(
@@ -137,7 +139,7 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
                     Text(
-                      '${formatDate(r.date)} · registrada por '
+                      '${formatDate(r.data.date)} · registrada por '
                       '${r.createdByName}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color:
@@ -146,28 +148,41 @@ class _RemissionDetailScreenState extends ConsumerState<RemissionDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     _Group(
-                      title: 'Origen',
+                      title: 'Cliente',
                       rows: [
-                        ('Ciudad', r.originCity),
-                        ('Empresa', r.originCompany),
+                        ('Señores', r.data.clientName),
+                        (
+                          'NIT',
+                          [
+                            r.data.clientNit,
+                            if (r.data.clientDv.isNotEmpty)
+                              '-${r.data.clientDv}',
+                          ].join(),
+                        ),
+                        ('Dirección', r.data.clientAddress),
+                        ('Ciudad de destino', r.data.clientCity),
+                        ('Documento interno', r.data.internalDoc),
                       ],
                     ),
                     _Group(
-                      title: 'Destino',
+                      title: 'Viaje',
                       rows: [
-                        ('Ciudad', r.destinationCity),
-                        ('Destinatario', r.recipient),
+                        ('Ciudad de origen', r.data.originCity),
+                        ('Tipo de vehículo', r.data.vehicleType),
                       ],
                     ),
-                    _Group(title: 'Mercancía', rows: [('Detalle', r.goods)]),
+                    _ItemsCard(data: r.data),
                     _Group(
                       title: 'Conductor y vehículo',
                       rows: [
-                        ('Nombre', r.driverName),
-                        ('Cédula', r.driverIdNumber),
-                        ('Teléfono', r.driverPhone),
-                        ('Placa', r.plate),
+                        ('Nombre', r.data.driverName),
+                        ('Información', r.data.driverInfo),
+                        ('Placa', r.data.plate),
                       ],
+                    ),
+                    _Group(
+                      title: 'Observaciones',
+                      rows: [('Detalle', r.data.observations)],
                     ),
                   ],
                 ),
@@ -186,6 +201,11 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final shown = [
+      for (final row in rows)
+        if (row.$2.trim().isNotEmpty) row,
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -204,7 +224,7 @@ class _Group extends StatelessWidget {
                 ),
               ),
             ),
-            for (final (label, value) in rows) ...[
+            for (final (label, value) in shown) ...[
               const SizedBox(height: 10),
               Semantics(
                 container: true,
@@ -229,5 +249,94 @@ class _Group extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Los renglones de mercancía con sus pesos y el total.
+class _ItemsCard extends StatelessWidget {
+  const _ItemsCard({required this.data});
+
+  final RemissionData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = data.totalWeight;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              container: true,
+              child: Text(
+                'Mercancía',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            for (final (i, item) in data.items.indexed) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                container: true,
+                label: _label(i, item),
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${i + 1}. ${item.description}',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (_details(item).isNotEmpty)
+                      Text(
+                        _details(item),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.72),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (total != null) ...[
+              const Divider(height: 24),
+              Semantics(
+                container: true,
+                label: 'Peso total: ${formatQuantity(total)} kilos',
+                excludeSemantics: true,
+                child: Text(
+                  'Peso total: ${formatQuantity(total)} kg',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _details(RemissionItem i) => [
+        if (i.bales != null) '${i.bales} pacas',
+        if (i.emptyWeight != null)
+          'vacío ${formatQuantity(i.emptyWeight!)} ${i.unit}',
+        if (i.fullWeight != null)
+          'lleno ${formatQuantity(i.fullWeight!)} ${i.unit}',
+        if (i.netWeight != null)
+          'neto ${formatQuantity(i.netWeight!)} ${i.unit}',
+      ].join(' · ');
+
+  static String _label(int index, RemissionItem i) {
+    final d = _details(i);
+    return 'Renglón ${index + 1}: ${i.description}${d.isEmpty ? '' : ', $d'}';
   }
 }

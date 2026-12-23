@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/dates.dart';
+import '../../../core/utils/money.dart';
 import '../../../core/utils/text_match.dart';
 import '../../../shared/widgets/adaptive_cards.dart';
 import '../../../shared/widgets/centered_content.dart';
@@ -31,14 +32,15 @@ class _RemissionsListScreenState extends ConsumerState<RemissionsListScreen> {
   bool _matches(Remission r) {
     final range = _range;
     if (range != null) {
-      final day = startOfDay(r.date);
+      final day = startOfDay(r.data.date);
       if (day.isBefore(startOfDay(range.start)) ||
           day.isAfter(startOfDay(range.end))) {
         return false;
       }
     }
     final q = normalizeForMatch(_query);
-    return q.isEmpty || normalizeForMatch(r.searchText).contains(q);
+    return q.isEmpty ||
+        normalizeForMatch('${r.consecutive} ${r.data.searchText}').contains(q);
   }
 
   Future<void> _pickRange() async {
@@ -163,7 +165,13 @@ class _RemissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
-    final r = remission;
+    final d = remission.data;
+    final total = d.totalWeight;
+    final goods = [
+      d.items.first.description,
+      if (d.items.length > 1) '+${d.items.length - 1} más',
+      if (total != null) '${formatQuantity(total)} kg',
+    ].join(' · ');
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -177,28 +185,28 @@ class _RemissionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${r.consecutive} · ${r.plate}',
+                      'No. ${remission.consecutive} · ${d.plate}',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${r.originCity} → ${r.destinationCity} · ${r.recipient}',
+                      '${d.clientName} · ${d.originCity} → ${d.clientCity}',
                       style: theme.textTheme.bodyMedium,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      r.goods,
+                      goods,
                       style: theme.textTheme.bodySmall?.copyWith(color: muted),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${formatDate(r.date)} · ${r.driverName}',
+                      '${formatDate(d.date)} · ${d.driverName}',
                       style: theme.textTheme.labelSmall?.copyWith(color: muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
